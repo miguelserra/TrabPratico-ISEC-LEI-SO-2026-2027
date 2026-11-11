@@ -1,7 +1,3 @@
-//
-// Created by miguel on 08/11/2026.
-//
-
 #ifndef CLION_ESTRUTURAS_H
 #define CLION_ESTRUTURAS_H
 
@@ -19,20 +15,15 @@
 #define BINDIR "./"
 
 
-struct msg {
-    char tipo[12];
-    char corpo[50];
-};
-typedef struct msg Mensagem;
-
-
+//CODIFICACAO ESTADOS DOS PEDIDOS
 #define POR_ATRIBUIR 0
-#define EXPIRADO 1
-#define EM_CURSO 2
+#define EM_CURSO 1
+#define EXPIRADO 2
 #define PERDIDO 3
 #define CONCLUIDO 4
-const char* arr_estados_pedido[] = { "por atribuir", "expirado", "em curso", "perdido", "concluido"};
+const char* arr_estados_pedido[] = { "por atribuir", "em curso", "expirado", "perdido", "concluido"};
 
+//STRUCTS DE "OBJETOS"
 struct ped {
     int id;
     float valor;
@@ -47,10 +38,23 @@ typedef struct ped Pedido;
 
 struct estaf {
     int ocupado; // livre= 0, ocupado = 1
+    char username[20];
     Pedido* pedido;
 };
 typedef struct estaf Estafeta;
 
+//STRUCTS DE MENSAGENS
+struct msg_pedido {
+    char tipo[12];
+    char corpo[50];
+};
+typedef struct msg_pedido MensagemPedido;
+
+struct msg_reg_estaf {
+    char tipo[12];
+    char username[20];
+};
+typedef struct msg_reg_estaf MensagemRegEstafeta;
 
 
 #endif //CLION_ESTRUTURAS_H

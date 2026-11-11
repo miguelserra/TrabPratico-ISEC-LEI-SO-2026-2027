@@ -34,10 +34,11 @@ esperar por ele sem deixar processos pendurados e libertar os recursos criados.
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <fcntl.h>
 
 #include "estruturas.h"
 
-//SIGINT
+
 void sair(int s, siginfo_t *i, void *v) {
     unlink(TMP_FILE);
 }
@@ -82,20 +83,24 @@ int conta_params(char* buffer) {
 
 int main(int argc, char** argv) {
 
-    //variaveis
+    // VARIAVEIS #######################################################################################################
+
     int pedidos_ativos = 0;
-    int pedidos_efetuados = 0;
     int pedidos_expirados = 0;
+    int pedidos_concluidos = 0;
     Pedido pedidos[TAMARRAYPEDIDOS];
 
     int num_estafetas = 0;
     Estafeta estafetas[TAMARRAESTAFETAS];
 
+    //##################################################################################################################
+    // IMPRIME DE IMEDIATTO NA CONSOLA #################################################################################
 
-    //IMPRIME DE IMEDIATTO NA CONSOLA
     setbuf(stdout, NULL);
 
-    //CAMINHO PARA TARIFADOR
+    //##################################################################################################################
+    // CAMINHO PARA TARIFADOR ##########################################################################################
+
     char path_tarifador[256];
     if (getenv("BINDIR") != NULL && strlen(getenv("BINDIR")) < 255){
         strcpy(path_tarifador,getenv("BINDIR"));
@@ -104,9 +109,9 @@ int main(int argc, char** argv) {
         fprintf(stderr,"Erro na leitura de variavel de ambiente BINDIR. Atribuido valor por omissao -> \"./\"\n");
     }
 
-    if (path_tarifador[strlen(path_tarifador)-1] == '/')
+    if (path_tarifador[strlen(path_tarifador)-1] == '/') {
         path_tarifador[strlen(path_tarifador)-1] = '\0';
-
+    }
 
     if (strlen(path_tarifador) + 1 + strlen(TARIFADOR) > 255) {
         fprintf(stderr,"Erro no caminho do TARIFADOR. Nome do caminho é muito comprido.\n");
@@ -115,8 +120,9 @@ int main(int argc, char** argv) {
 
     strcat( strcat(path_tarifador, "/") , TARIFADOR );
 
+    //##################################################################################################################
+    // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
-    //LEITURA DE ARGUMENTOS / VARS AMBIENTE
     int prazoaceita = PRAZOACEITA;
     int maxestafetas = MAXESTAFETAS;
     int flag_argv_prazoaceita = 0;
@@ -146,7 +152,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    //##################################################################################################################
     //LE VARS DE AMBIENTE
+
     if (!flag_argv_prazoaceita) {
         char* va_prazoaceita = getenv("PRAZOACEITA");
         if (va_prazoaceita != NULL && atoi(va_prazoaceita) > 0){
@@ -167,27 +175,25 @@ int main(int argc, char** argv) {
 
 
 
-    //#########################################################################################
-
+    //##################################################################################################################
     // VERIFICA LOCK
-    /*
+
     if(access(TMP_FILE, F_OK) == 0){
-        printf("O SORTEIA ja esta em execucao\n");
+        perror("O SORTEIA ja esta em execucao\n");
         exit(0);
     }
 
     //METE LOCK
     int fd = open(TMP_FILE, O_CREAT, 0600);
     if(fd==-1){
-        printf("Erro a criar o ficheiro .lock\n");
+        perror("Erro a criar o ficheiro .lock\n");
         exit(1);
     }
     close(fd);
-    */
 
-    //#########################################################################################
 
-    //*** PIPES ANONIMOS ***
+    //##################################################################################################################
+    //*** PIPES ANONIMOS *** ###########################################################################################
 
     // FILEDESCRIPTOR DE INPUT
     int fd_central[2];
@@ -203,9 +209,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    //#########################################################################################
-
-    // FORK
+    //##################################################################################################################
+    // FORK ############################################################################################################
     pid_t pid = fork();
     if (pid < 0){
         perror("Erro no fork para tarifador");
@@ -214,14 +219,16 @@ int main(int argc, char** argv) {
 
     if (pid == 0) {
 
-        // ***tarifador***
+        //**************************************************************************************************************
+        //*** TARIFADOR ************************************************************************************************
+        //**************************************************************************************************************
 
-        //Fecha os que nao deve usar
+        // FECHA FILE DESCRIPTORS QUE NAO SAO USADOS
         close(fd_central[1]);      //tarifador nao quer falar pelo pipe de saida da Central
         close(fd_tarifador[0]);    //tarifador nao quer ouvir pelo pipe de entrada da Central
 
         close(0); //fecha stdin tarifador
-        dup(fd_central[0]); //substitui pelo  recetor do pipe da central
+        dup(fd_central[0]); //substitui pelo recetor do pipe da central
         close(fd_central[0]); //fecha o file descriptor antigo
 
         // troca o stdout do tarifador para entrada do pipe fd_out para escrever
@@ -234,29 +241,36 @@ int main(int argc, char** argv) {
 
         perror("Erro no exec do tarifador");
         exit(1);
-        
+
+        //*** FIM TARIFADOR ********************************************************************************************
     }
 
-    // ***CENTRAL***
 
-    //SIGACTION - SIGPIPE
+    //******************************************************************************************************************
+    //*** CENTRAL ***
+    //******************************************************************************************************************
+
+    // SIGACTION com SIGPIPE
     struct sigaction sa;
-    sa.sa_sigaction = sair;
+    sa.sa_sigaction = sair; //chama sair()
     sa.sa_flags = SA_SIGINFO;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGPIPE, &sa, NULL);
 
-    //Fecha os que nao deve usar
+    // FECHA FILE DESCRIPTORS QUE NAO SAO USADOS
     close(fd_central[0]);      //central nao quer ouvir atraves do pipe de saida 
     close(fd_tarifador[1]);    //central nao quer falar atraves do pipe de entrada
+
+
+    //##################################################################################################################
+    // LEITURA DE COMANDOS CENTRAL
 
     char comando[TAMMAXSTR];
     char buffer[TAMMAXSTR];
     char retstr[TAMMAXSTR];
     int nbytes;
 
-
-    //LEITURA DE COMANDOS CENTRAL
+    // LOOP DE OPERAÇAO DA CENTRAL
     while (1) {
         sleep(1);
         fprintf(stdout, "\nInstrucao: ");
@@ -268,17 +282,26 @@ int main(int argc, char** argv) {
         separa_frase(buffer,comando);
 
         if (strcmp(comando, "encerra") == 0) {
+            //##########################################################################################################
+            // COMANDO: ENCERRA
             close(fd_central[1]);
             waitpid(pid, NULL,0);
             unlink(TMP_FILE);
             exit(0);
 
         } else if (strcmp(comando, "stats") == 0) {
-            //
+            //##########################################################################################################
+            // COMANDO: STATS
 
         } else if (strcmp(comando, "pedido") == 0) {
+            //##########################################################################################################
+            // COMANDO: PEDIDO
 
-            Pedido pdd = {0};
+            //verifica se pode aceitar pedidos
+            if (pedidos_ativos == TAMARRAYPEDIDOS) {
+                fprintf(stderr,"Erro na insercao de pedido: limite maximo de pedidos ativos atingido\n");
+                continue;
+            }
 
             int lenbuffer = strlen(buffer);
 
@@ -318,7 +341,14 @@ int main(int argc, char** argv) {
                     break;
                 }
 
-                //if (buffer)
+                if (strcmp(buffer, "0.0 0.00\n") != 0) {
+                    for (int i=0; i<TAMARRAYPEDIDOS; ++i) {
+                        if (pedidos->estado > 1) {
+
+                        }
+                    }
+
+                };
 
                 //separa_frase(buffer, )
             }
