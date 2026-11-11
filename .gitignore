@@ -1,0 +1,13 @@
+# Objetos e executáveis
+*.o
+central
+estafeta
+gerador
+tarifador
+
+# CLion / CMake
+.idea/
+cmake-build-*/
+
+# Temporários
+*~
