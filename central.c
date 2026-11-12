@@ -167,7 +167,6 @@ int main(int argc, char** argv) {
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGPIPE, &sa, NULL);
-    sigaction(SIGTERM, &sa, NULL);
 
     //##################################################################################################################
     //*** PIPES ANONIMOS *** ###########################################################################################
