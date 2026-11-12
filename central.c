@@ -102,11 +102,11 @@ int main(int argc, char** argv) {
             }
         }
         else if (strcmp(argv[i],"-m") == 0) {
-            if (argv[i+1] != NULL && atoi(argv[i+1]) > 0) {
+            if (argv[i+1] != NULL && atoi(argv[i+1]) > 0 && atoi(argv[i+1]) <= TAMARRAESTAFETAS) {
                 maxestafetas = atoi(argv[i+1]);
                 flag_argv_maxestafetas = 1;
             } else {
-                fprintf(stderr,"Erro na leitura do parametro '-p'. Valor invalido. A terminar...\n");
+                fprintf(stderr,"Erro na leitura do parametro '-m'. Valor invalido. A terminar...\n");
                 exit(1);
             }
         } else {
