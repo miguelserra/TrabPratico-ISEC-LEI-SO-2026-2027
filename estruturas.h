@@ -67,11 +67,32 @@ struct msg_pedido {
 };
 typedef struct msg_pedido MensagemPedido;
 
+struct msg_aceita {
+    char tipo[TAMTIPO];
+    char username[TAMUSERNAME];
+    int id_pedido;
+};
+typedef struct msg_aceita MensagemAceitaPedido;
+
+struct msg_conclui {
+    char tipo[TAMTIPO];
+    char username[TAMUSERNAME];
+    int id_pedido;
+};
+typedef struct msg_conclui MensagemConcluiPedido;
+
+struct msg_expirado {
+    char tipo[TAMTIPO];
+    int id_pedido;
+};
+typedef struct msg_expirado MensagemPedidoExpirado;
+
 struct msg_reg_estaf {
     char tipo[TAMTIPO];
     char username[TAMUSERNAME];
 };
 typedef struct msg_reg_estaf MensagemRegEstafeta;
+
 
 
 #endif //CLION_ESTRUTURAS_H

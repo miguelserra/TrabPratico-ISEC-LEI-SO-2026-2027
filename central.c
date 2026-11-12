@@ -35,7 +35,7 @@ esperar por ele sem deixar processos pendurados e libertar os recursos criados.
 #include <string.h>
 #include <sys/wait.h>
 #include <fcntl.h>
-#include <iso646.h>
+#include <time.h>
 
 #include "estruturas.h"
 
@@ -47,26 +47,10 @@ void sair(int s, siginfo_t *i, void *v) {
 }
 
 
-int conta_params(char* buffer) {
-    int i = 0;
-    int conta = 0;
-    while (i < strlen(buffer)) {
-        if (buffer[i] != ' ') {
-            conta++;
-            while (i < strlen(buffer) && buffer[i] != ' '){
-                i++;
-            }
-        }
-        i++;
-    }
-    return conta;
-}
-
-
 int main(int argc, char** argv) {
 
     // VARIAVEIS #######################################################################################################
-    Pedido pedidos[TAMARRAYPEDIDOS];
+    Pedido pedidos[TAMARRAYPEDIDOS] = {0};
     StatsDePedidos stats_pedidos = {0};
 
     int num_estafetas = 0;
@@ -103,7 +87,7 @@ int main(int argc, char** argv) {
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
     int prazoaceita = PRAZOACEITA;
-    int maxestafetas = MAXESTAFETAS;
+    int maxestafetas = MAXESTAFETAS > TAMARRAESTAFETAS ? TAMARRAESTAFETAS : MAXESTAFETAS ;
     int flag_argv_prazoaceita = 0;
     int flag_argv_maxestafetas = 0;
 
@@ -169,6 +153,7 @@ int main(int argc, char** argv) {
     int fd = open(TMP_FILE, O_CREAT, 0600);
     if(fd==-1){
         perror("Erro a criar o ficheiro .lock\n");
+        unlink(TMP_FILE);
         exit(1);
     }
     close(fd);
@@ -191,14 +176,16 @@ int main(int argc, char** argv) {
     int fd_central[2];
     if(pipe(fd_central) == -1){
         perror("Erro na criacao do pipe de pedidos da CENTRAL");
-        return 1;
+        unlink(TMP_FILE);
+        exit(1);
     }
 
     // FILEDESCRIPTOR DE OUTPUT
     int fd_tarifador[2];
     if(pipe(fd_tarifador) == -1){
         perror("Erro na criacao do pipe de resposta do TARIFADOR");
-        return 1;
+        unlink(TMP_FILE);
+        exit(1);
     }
 
     //##################################################################################################################
@@ -206,6 +193,7 @@ int main(int argc, char** argv) {
     pid_t pid = fork();
     if (pid < 0){
         perror("Erro no fork para o processo do TARIFADOR");
+        unlink(TMP_FILE);
         exit(1);
     }
 
@@ -274,14 +262,38 @@ int main(int argc, char** argv) {
         buffer[nbytes-1] = '\0'; //limpa o \n
 
         //SEPARA COMANDO DOS ARGS
+        comando[0] = '\0';
+        args[0] = '\0';
         sscanf(buffer,"%9s %[^\n]", comando, args);
 
         if (strcmp(comando, "encerra") == 0) {//########################################################################
+            if (strlen(args) > 0) {
+                fprintf(stderr, "Comando encerra nao recebe argumentos.\n");
+                continue;
+            }
+            encerra = 1;
             break;
         }
         else if (strcmp(comando, "stats") == 0) //######################################################################
         {
-                ////////////////////////%%%%%%%%%%%%%%%%%%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+            if (strlen(args) > 0) {
+                fprintf(stderr, "Comando stats nao recebe argumentos.\n");
+                continue;
+            }
+
+            fprintf(stdout, "\n+--------------+----------+\n");
+            fprintf(stdout, "|   PEDIDOS    |  TOTAIS  |\n");
+            fprintf(stdout, "+--------------+----------+\n");
+            fprintf(stdout, "|  RECEBIDOS   |   %3d    |\n", stats_pedidos.recebidos);
+            fprintf(stdout, "|  ATRIBUIDOS  |   %3d    |\n", stats_pedidos.atribuidos);
+            fprintf(stdout, "|  CONCLUIDOS  |   %3d    |\n", stats_pedidos.concluidos);
+            fprintf(stdout, "|  EXPIRADOS   |   %3d    |\n", stats_pedidos.expirados);
+            fprintf(stdout, "|  PERDIDOS    |   %3d    |\n", stats_pedidos.perdidos);
+            fprintf(stdout, "+--------------+----------+\n\n");
+
+            fprintf(stdout, "+-------------------------+----------+\n");
+            fprintf(stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", stats_pedidos.valor_total_entregas);
+            fprintf(stdout, "+-------------------------+----------+\n");
 
         }
         else if (strcmp(comando, "pedido") == 0) //#####################################################################
@@ -295,7 +307,7 @@ int main(int argc, char** argv) {
             }
 
             // LE E VALIDA ARGUMENTOS
-            if (sscanf(args, "%s %s %f %[^\n]", origem, destino, &peso, buffer) != 3) {
+            if (sscanf(args, "%14s %14s %f %[^\n]", origem, destino, &peso, buffer) != 3) {
                 fprintf(stderr,"PEDIDO ANULADO: Erro no comando pedido -> formato: pedido <origem> <destino> <peso>.\n");
                 continue;
             }
@@ -345,10 +357,12 @@ int main(int argc, char** argv) {
                     pedidos[i].distancia = distancia;
                     pedidos[i].tarifa = tarifa;
                     pedidos[i].peso = peso;
-                    strncat(pedidos[i].origem,origem, TAMNOMELUGAR);
-                    strncat(pedidos[i].destino,destino, TAMNOMELUGAR);
+                    pedidos[i].t_expira = time(NULL) + prazoaceita;
+                    strncpy(pedidos[i].origem,origem, TAMNOMELUGAR);
+                    strncpy(pedidos[i].destino,destino, TAMNOMELUGAR);
 
                     stats_pedidos.por_atribuir++;
+                    break;
                 }
             }
 
@@ -365,5 +379,7 @@ int main(int argc, char** argv) {
     waitpid(pid, NULL,0);
 
     unlink(TMP_FILE);
+
+    return 0;
 
 }
