@@ -4,6 +4,11 @@
 #define TAMMAXSTR 100
 #define TAMARRAESTAFETAS 20
 #define TAMARRAYPEDIDOS 30
+#define TAMNOMELUGAR 15
+#define TAMUSERNAME 20
+#define TAMTIPO 12
+#define TAMCORPO 50
+
 
 #define INTMIN 2
 #define INTMAX 10
@@ -16,19 +21,19 @@
 
 
 //CODIFICACAO ESTADOS DOS PEDIDOS
-#define POR_ATRIBUIR 0
-#define EM_CURSO 1
-#define EXPIRADO 2
-#define PERDIDO 3
-#define CONCLUIDO 4
-const char* arr_estados_pedido[] = { "por atribuir", "em curso", "expirado", "perdido", "concluido"};
+#define CONCLUIDO 0
+#define EXPIRADO 1
+#define PERDIDO 2
+#define POR_ATRIBUIR 3
+#define EM_CURSO 4
+const char* arr_estados_pedido[] = { "concluido", "expirado", "perdido", "por atribuir", "em curso" };
 
 //STRUCTS DE "OBJETOS"
 struct ped {
     int id;
-    float valor;
-    char origem[15]; // livre= 0, ocupado = 1
-    char destino[15];
+    float tarifa;
+    char origem[TAMNOMELUGAR]; // livre= 0, ocupado = 1
+    char destino[TAMNOMELUGAR];
     float peso;
     float distancia;
     int t_expira; //= prazo aceitaçao quando criado = tempo sistema + prazo
@@ -38,21 +43,33 @@ typedef struct ped Pedido;
 
 struct estaf {
     int ocupado; // livre= 0, ocupado = 1
-    char username[20];
+    char username[TAMUSERNAME];
     Pedido* pedido;
 };
 typedef struct estaf Estafeta;
 
+struct stats {
+    int recebidos;
+    int atribuidos;
+    int por_atribuir;
+    int concluidos;
+    int expirados;
+    int perdidos;
+    float valor_total_entregas;
+};
+typedef struct stats StatsDePedidos;
+
+
 //STRUCTS DE MENSAGENS
 struct msg_pedido {
-    char tipo[12];
-    char corpo[50];
+    char tipo[TAMTIPO];
+    char corpo[TAMCORPO];
 };
 typedef struct msg_pedido MensagemPedido;
 
 struct msg_reg_estaf {
-    char tipo[12];
-    char username[20];
+    char tipo[TAMTIPO];
+    char username[TAMUSERNAME];
 };
 typedef struct msg_reg_estaf MensagemRegEstafeta;
 

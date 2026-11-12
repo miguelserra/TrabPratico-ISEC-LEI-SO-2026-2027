@@ -35,40 +35,23 @@ esperar por ele sem deixar processos pendurados e libertar os recursos criados.
 #include <string.h>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <iso646.h>
 
 #include "estruturas.h"
 
+volatile sig_atomic_t encerra = 0;
 
 void sair(int s, siginfo_t *i, void *v) {
-    unlink(TMP_FILE);
+    fprintf(stderr,"\nSinal de termino recebido. A terminar...\n");
+    encerra = 1;
 }
 
-void separa_frase(char* buffer, char* primeira_palavra) {
-
-    //limpa espacos em branco
-    int offset = 0;
-    while (buffer[offset] == ' ') offset++;
-
-    strcpy(primeira_palavra, buffer+offset);
-
-    for (int i=offset; i < TAMMAXSTR; ++i) {
-        if (!buffer[i]) {
-            buffer[0] = '\0';
-            break;
-        }
-        if (buffer[i] == ' ' ) {
-            strcpy(buffer, primeira_palavra+(i+1-offset));
-            primeira_palavra[i-offset] = '\0';
-            break;
-        }
-    }
-}
 
 int conta_params(char* buffer) {
     int i = 0;
     int conta = 0;
     while (i < strlen(buffer)) {
-        if (buffer[i]!= ' ') {
+        if (buffer[i] != ' ') {
             conta++;
             while (i < strlen(buffer) && buffer[i] != ' '){
                 i++;
@@ -76,7 +59,6 @@ int conta_params(char* buffer) {
         }
         i++;
     }
-
     return conta;
 }
 
@@ -84,11 +66,8 @@ int conta_params(char* buffer) {
 int main(int argc, char** argv) {
 
     // VARIAVEIS #######################################################################################################
-
-    int pedidos_ativos = 0;
-    int pedidos_expirados = 0;
-    int pedidos_concluidos = 0;
     Pedido pedidos[TAMARRAYPEDIDOS];
+    StatsDePedidos stats_pedidos = {0};
 
     int num_estafetas = 0;
     Estafeta estafetas[TAMARRAESTAFETAS];
@@ -153,8 +132,9 @@ int main(int argc, char** argv) {
     }
 
     //##################################################################################################################
-    //LE VARS DE AMBIENTE
+    // LE VARS DE AMBIENTE
 
+    //VAR AMB PRAZOACEITA
     if (!flag_argv_prazoaceita) {
         char* va_prazoaceita = getenv("PRAZOACEITA");
         if (va_prazoaceita != NULL && atoi(va_prazoaceita) > 0){
@@ -164,6 +144,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    //VAR AMB MAXESTAFETAS
     if (!flag_argv_maxestafetas) {
         char* va_maxestafetas = getenv("MAXESTAFETAS");
         if (va_maxestafetas != NULL && atoi(va_maxestafetas) > 0 && atoi(va_maxestafetas) <= 30){
@@ -176,14 +157,15 @@ int main(int argc, char** argv) {
 
 
     //##################################################################################################################
-    // VERIFICA LOCK
+    // LOCK
 
+    //VERIFICA EXISTENCIA DE .LOCK
     if(access(TMP_FILE, F_OK) == 0){
-        perror("O SORTEIA ja esta em execucao\n");
+        perror("A CENTRAL ja esta em execucao\n");
         exit(0);
     }
 
-    //METE LOCK
+    //CRIA O .LOCK
     int fd = open(TMP_FILE, O_CREAT, 0600);
     if(fd==-1){
         perror("Erro a criar o ficheiro .lock\n");
@@ -191,21 +173,31 @@ int main(int argc, char** argv) {
     }
     close(fd);
 
+    //##################################################################################################################
+    // GESTAO DE SINAIS
+
+    struct sigaction sa;
+    sa.sa_sigaction = sair; //chama sair()
+    sa.sa_flags = SA_SIGINFO;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGPIPE, &sa, NULL);
+    sigaction(SIGTERM, &sa, NULL);
 
     //##################################################################################################################
     //*** PIPES ANONIMOS *** ###########################################################################################
 
-    // FILEDESCRIPTOR DE INPUT
+    // FILEDESCRIPTOR DE PEDIDOS DA CENTRAS
     int fd_central[2];
     if(pipe(fd_central) == -1){
-        perror("Erro no pipe entrada");
+        perror("Erro na criacao do pipe de pedidos da CENTRAL");
         return 1;
     }
 
     // FILEDESCRIPTOR DE OUTPUT
     int fd_tarifador[2];
     if(pipe(fd_tarifador) == -1){
-        perror("Erro no pipe saida");
+        perror("Erro na criacao do pipe de resposta do TARIFADOR");
         return 1;
     }
 
@@ -213,7 +205,7 @@ int main(int argc, char** argv) {
     // FORK ############################################################################################################
     pid_t pid = fork();
     if (pid < 0){
-        perror("Erro no fork para tarifador");
+        perror("Erro no fork para o processo do TARIFADOR");
         exit(1);
     }
 
@@ -227,16 +219,17 @@ int main(int argc, char** argv) {
         close(fd_central[1]);      //tarifador nao quer falar pelo pipe de saida da Central
         close(fd_tarifador[0]);    //tarifador nao quer ouvir pelo pipe de entrada da Central
 
+        // SUBSTITUI STDIN DO PROCESSO PELO PIPE DE ENVIO DE PEDIDOS DA CENTRAL
         close(0); //fecha stdin tarifador
         dup(fd_central[0]); //substitui pelo recetor do pipe da central
         close(fd_central[0]); //fecha o file descriptor antigo
 
-        // troca o stdout do tarifador para entrada do pipe fd_out para escrever
+        // SUBSTITUI STDOUT DO PROCESSO PELO PIPE DE RESPOSTA DO TARIFADOR
         close(1); //fecha stdout do tarifador
         dup(fd_tarifador[1]); //substitui pelo emissor do pipe do tarifador
         close(fd_tarifador[1]);  //fecha o file descriptor antigo
-        
 
+        //
         execl(path_tarifador, TARIFADOR, NULL);
 
         perror("Erro no exec do tarifador");
@@ -250,82 +243,77 @@ int main(int argc, char** argv) {
     //*** CENTRAL ***
     //******************************************************************************************************************
 
-    // SIGACTION com SIGPIPE
-    struct sigaction sa;
-    sa.sa_sigaction = sair; //chama sair()
-    sa.sa_flags = SA_SIGINFO;
-    sigemptyset(&sa.sa_mask);
-    sigaction(SIGPIPE, &sa, NULL);
-
     // FECHA FILE DESCRIPTORS QUE NAO SAO USADOS
-    close(fd_central[0]);      //central nao quer ouvir atraves do pipe de saida 
+    close(fd_central[0]);      //central nao quer ouvir atraves do pipe de saida
     close(fd_tarifador[1]);    //central nao quer falar atraves do pipe de entrada
 
-
     //##################################################################################################################
-    // LEITURA DE COMANDOS CENTRAL
+    // LEITURA DE COMANDOS ADMIN -> CENTRAL
 
-    char comando[TAMMAXSTR];
-    char buffer[TAMMAXSTR];
-    char retstr[TAMMAXSTR];
     int nbytes;
+    char comando[10];
+    char buffer[TAMMAXSTR];
+    char args[TAMMAXSTR];
+    char retstr[TAMMAXSTR];
+    char origem[TAMNOMELUGAR];
+    char destino[TAMNOMELUGAR];
+    float peso;
+    float tarifa;
+    float distancia;
 
-    // LOOP DE OPERAÇAO DA CENTRAL
-    while (1) {
+    // LOOP DE OPERACAO DA CENTRAL -------------------------------------------------------------------------------------
+    while (!encerra) {
+
+        //LEITURA DA INSTRUCAO
         sleep(1);
         fprintf(stdout, "\nInstrucao: ");
         nbytes = read(STDIN_FILENO, buffer, TAMMAXSTR-2);
 
+        //VALIDA E REMOVE \n
         if (nbytes < 1 ) continue;
-
         buffer[nbytes-1] = '\0'; //limpa o \n
-        separa_frase(buffer,comando);
 
-        if (strcmp(comando, "encerra") == 0) {
-            //##########################################################################################################
-            // COMANDO: ENCERRA
-            close(fd_central[1]);
-            waitpid(pid, NULL,0);
-            unlink(TMP_FILE);
-            exit(0);
+        //SEPARA COMANDO DOS ARGS
+        sscanf(buffer,"%9s %[^\n]", comando, args);
 
-        } else if (strcmp(comando, "stats") == 0) {
-            //##########################################################################################################
-            // COMANDO: STATS
+        if (strcmp(comando, "encerra") == 0) {//########################################################################
+            break;
+        }
+        else if (strcmp(comando, "stats") == 0) //######################################################################
+        {
+                ////////////////////////%%%%%%%%%%%%%%%%%%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 
-        } else if (strcmp(comando, "pedido") == 0) {
-            //##########################################################################################################
-            // COMANDO: PEDIDO
+        }
+        else if (strcmp(comando, "pedido") == 0) //#####################################################################
+        {
+            stats_pedidos.recebidos++;
 
-            //verifica se pode aceitar pedidos
-            if (pedidos_ativos == TAMARRAYPEDIDOS) {
-                fprintf(stderr,"Erro na insercao de pedido: limite maximo de pedidos ativos atingido\n");
+            // VERIFICA SE PODE ACEITAR PEDIDOS
+            if ( stats_pedidos.por_atribuir + stats_pedidos.atribuidos == TAMARRAYPEDIDOS) {
+                fprintf(stderr,"PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos.\n");
                 continue;
             }
 
-            int lenbuffer = strlen(buffer);
-
-            //verifica buffer do comando
-            buffer[lenbuffer+1] = '\0';
-            buffer[lenbuffer] = '\n';
-
-            if (conta_params(buffer) != 3) {
-                fprintf(stderr,"Erro no comando pedido -> formato: pedido <origem> <destino> <peso>\n");
+            // LE E VALIDA ARGUMENTOS
+            if (sscanf(args, "%s %s %f %[^\n]", origem, destino, &peso, buffer) != 3) {
+                fprintf(stderr,"PEDIDO ANULADO: Erro no comando pedido -> formato: pedido <origem> <destino> <peso>.\n");
                 continue;
             }
 
-            //ENVIA PEDIDO PARA TARIFADOR
-            nbytes = write(fd_central[1], buffer, lenbuffer+1);
+            // ENVIA PEDIDO PARA TARIFADOR
+            int len_args = strlen(args);
+            args[len_args] = '\n';
+            args[len_args+1] = '\0';
+            nbytes = write(fd_central[1], args, len_args+1);
 
             if(nbytes < 0){
-                fprintf(stderr,"Erro no escrever para o tarifador.\n");
+                fprintf(stderr,"PEDIDO ANULADO: Erro no escrever para o tarifador.\n");
                 continue;
             }
 
-            //LE REPOSTA DO TARIFADOR
+            // LE REPOSTA DO TARIFADOR
             buffer[0] = '\0';
-            while(1){
-
+            while(1) {
                 nbytes = read(fd_tarifador[0], retstr, sizeof(retstr)-1);
 
                 if (nbytes < 1) {
@@ -334,29 +322,48 @@ int main(int argc, char** argv) {
                 }
 
                 retstr[nbytes] = '\0';
-                strcat(buffer, retstr);
+                strncat(buffer, retstr,nbytes);
 
                 if (retstr[nbytes-1] == '\n') {
-                    fprintf(stdout, "tarifador respondeu: %s", buffer);
+                    fprintf(stdout, "* tarifador respondeu: %s", buffer);
                     break;
                 }
-
-                if (strcmp(buffer, "0.0 0.00\n") != 0) {
-                    for (int i=0; i<TAMARRAYPEDIDOS; ++i) {
-                        if (pedidos->estado > 1) {
-
-                        }
-                    }
-
-                };
-
-                //separa_frase(buffer, )
             }
-        } else {
+
+            if (sscanf(buffer,"%f %f", &distancia, &tarifa) != 2 || strcmp(buffer, "0.0 0.00\n") == 0 ) {
+                fprintf(stderr,"PEDIDO ANULADO: Erro no calculo da tarifa.\n");
+                continue;
+            }
+
+
+            for (int i=0; i<TAMARRAYPEDIDOS; ++i) {
+
+                if (pedidos[i].estado < POR_ATRIBUIR) { // estado < POR_ATRIBUIR -> pedidos terminados/expirados
+
+                    pedidos[i].estado = POR_ATRIBUIR;
+                    pedidos[i].id = 9999;
+                    pedidos[i].distancia = distancia;
+                    pedidos[i].tarifa = tarifa;
+                    pedidos[i].peso = peso;
+                    strncat(pedidos[i].origem,origem, TAMNOMELUGAR);
+                    strncat(pedidos[i].destino,destino, TAMNOMELUGAR);
+
+                    stats_pedidos.por_atribuir++;
+                }
+            }
+
+
+        }
+        else //#########################################################################################################
+        {
             fprintf(stderr,"Comando desconhecido...");
         }
-
+        // FIM DE LOOP DE OPERACAO DA CENTRAL --------------------------------------------------------------------------
     }
 
+    close(fd_central[1]);
+    waitpid(pid, NULL,0);
+
+    unlink(TMP_FILE);
 
 }
