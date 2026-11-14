@@ -51,10 +51,9 @@ int main(int argc, char** argv) {
 
     // VARIAVEIS #######################################################################################################
     Pedido pedidos[TAMARRAYPEDIDOS] = {0};
+    Estafeta estafetas[TAMARRAESTAFETAS] = {0};
     StatsDePedidos stats_pedidos = {0};
 
-    int num_estafetas = 0;
-    Estafeta estafetas[TAMARRAESTAFETAS];
 
     //##################################################################################################################
     // IMPRIME DE IMEDIATTO NA CONSOLA #################################################################################
@@ -77,7 +76,7 @@ int main(int argc, char** argv) {
     }
 
     if (strlen(path_tarifador) + 1 + strlen(TARIFADOR) > 255) {
-        fprintf(stderr,"Erro no caminho do TARIFADOR. Nome do caminho é muito comprido.\n");
+        fprintf(stderr,"Erro no caminho do TARIFADOR. Nome do caminho é muito compirdo.\n");
         exit(1);
     }
 
@@ -137,7 +136,6 @@ int main(int argc, char** argv) {
             fprintf(stderr,"Erro na leitura de variavel de ambiente MAXESTAFETAS. Atribuido valor por omissao.\n");
         }
     }
-
 
 
     //##################################################################################################################
