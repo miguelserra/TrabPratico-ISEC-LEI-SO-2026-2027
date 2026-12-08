@@ -1,20 +1,35 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g
+CFLAGS = -Wall -Wextra -g -pthread
 
-all: central
+all: central estafeta commonfuncs
 
-run: central
+run_central: central
 	source ./config_env_vars.sh && ./central
+
+run_estafeta: estafeta
+	source ./config_env_vars.sh && ./estafeta
 
 central: central.o
 	$(CC) central.o -o central
 
 central.o: central.c estruturas.h
-	# Isto e um comentario
 	$(CC) $(CFLAGS) -c central.c
 
-clean:
-	rm -f *.o central
+estafeta: estafeta.o
+	$(CC) estafeta.o -o estafeta
 
-.PHONY: all run clean
+estafeta.o: estafeta.c estruturas.h
+	$(CC) $(CFLAGS) -c estafeta.c
+
+commonfuncs: commonfuncs.o
+	$(CC) commonfuncs.o -o commonfuncs
+
+commonfuncs.o: commonfuncs.c commonfuncs.h
+	$(CC) $(CFLAGS) -c commonfuncs.c
+
+
+clean:
+	rm -f *.o central estafeta commonfuncs
+
+.PHONY: all run_central run_estafeta clean
 

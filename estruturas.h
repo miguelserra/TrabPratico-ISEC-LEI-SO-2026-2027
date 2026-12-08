@@ -1,14 +1,14 @@
-#ifndef CLION_ESTRUTURAS_H
-#define CLION_ESTRUTURAS_H
+#ifndef ESTRUTURAS_H
+#define ESTRUTURAS_H
 
-#define TAMMAXSTR 100
-#define TAMARRAESTAFETAS 20
-#define TAMARRAYPEDIDOS 30
-#define TAMNOMELUGAR 15
-#define TAMUSERNAME 20
-#define TAMTIPO 12
-#define TAMCORPO 50
-
+#define TAM_MAX_STR 100
+#define TAM_ARRAY_ESTAFETAS 20
+#define TAM_ARRAY_PEDIDOS 30
+#define TAM_NOME_LUGAR 15
+#define TAM_USERNAME 20
+#define TAM_TIPO 12
+#define TAM_CORPO 50
+#define TAM_CMD 10
 
 #define INTMIN 2
 #define INTMAX 10
@@ -19,6 +19,23 @@
 #define TARIFADOR "tarifador"
 #define BINDIR "./"
 
+#define CENTRAL_PIPE "./fifo_central"
+#define ESTAFETA_PIPE_TEMPLATE "./fifo_estafeta%d_%s"
+
+#define TMSG_PEDIDO "Pedido"
+
+#define TMSG_CEN_REG "RegEst"
+#define TMSG_CEN_ESTADO "EstadoEst"
+#define TMSG_CEN_GANHOS "GanhosEst"
+#define TMSG_CEN_TERM "TerminaEst"
+
+
+#define TMSG_EST_REG "EstafReg"
+#define TMSG_EST_UNREG "EstafDesreg"
+#define TMSG_EST_ACEITA "EstafAceita"
+#define TMSG_EST_CONCLUI "EstafEntreg"
+#define TMSG_EST_ESTADO "EstafEstado"
+#define TMSG_EST_GANHOS "EstafGanhos"
 
 //CODIFICACAO ESTADOS DOS PEDIDOS
 #define CONCLUIDO 0
@@ -29,26 +46,25 @@
 const char* arr_estados_pedido[] = { "concluido", "expirado", "perdido", "por atribuir", "em curso" };
 
 //STRUCTS DE "OBJETOS"
-struct ped {
+typedef struct {
     int id;
     float tarifa;
-    char origem[TAMNOMELUGAR]; // livre= 0, ocupado = 1
-    char destino[TAMNOMELUGAR];
+    char origem[TAM_NOME_LUGAR]; // livre= 0, ocupado = 1
+    char destino[TAM_NOME_LUGAR];
     float peso;
     float distancia;
     int t_expira; //= prazo aceitaçao quando criado = tempo sistema + prazo
     int estado;
-};
-typedef struct ped Pedido;
+} Pedido;
 
-struct estaf {
+typedef struct {
     int ocupado; // livre= 0, ocupado = 1
-    char username[TAMUSERNAME];
+    char username[TAM_USERNAME];
+    int pid;
     Pedido* pedido;
-};
-typedef struct estaf Estafeta;
+} Estafeta;
 
-struct stats {
+typedef struct {
     int recebidos;
     int atribuidos;
     int por_atribuir;
@@ -56,43 +72,69 @@ struct stats {
     int expirados;
     int perdidos;
     float valor_total_entregas;
-};
-typedef struct stats StatsDePedidos;
+} StatsDePedidos;
 
 
 //STRUCTS DE MENSAGENS
-struct msg_pedido {
-    char tipo[TAMTIPO];
-    char corpo[TAMCORPO];
-};
-typedef struct msg_pedido MensagemPedido;
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+    int id_estafeta;
+} MsgEstafRegisto;
 
-struct msg_aceita {
-    char tipo[TAMTIPO];
-    char username[TAMUSERNAME];
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+} MsgEstafDesregisto;
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
     int id_pedido;
-};
-typedef struct msg_aceita MensagemAceitaPedido;
+} MsgEstafAceitaPedido;
 
-struct msg_conclui {
-    char tipo[TAMTIPO];
-    char username[TAMUSERNAME];
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+} MsgEstafEntregaConcluida;
+
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+} MsgEstafPedeGanhos;
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+} MsgEstafPedeEstado;
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    char username[TAM_USERNAME];
+    int total_entregas;
+    int ganhos_acumulados;
+} MsgCentralInfoGanhos;
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    int ocupado;
+    Pedido* pedido;
+} MsgEstafetaPedeEstado;
+
+
+typedef struct {
+    char tipo[TAM_TIPO];
+    char corpo[TAM_CORPO];
+} MsgPedido;
+
+
+typedef struct {
+    char tipo[TAM_TIPO];
     int id_pedido;
-};
-typedef struct msg_conclui MensagemConcluiPedido;
-
-struct msg_expirado {
-    char tipo[TAMTIPO];
-    int id_pedido;
-};
-typedef struct msg_expirado MensagemPedidoExpirado;
-
-struct msg_reg_estaf {
-    char tipo[TAMTIPO];
-    char username[TAMUSERNAME];
-};
-typedef struct msg_reg_estaf MensagemRegEstafeta;
+} MensagemPedidoExpirado;
 
 
 
-#endif //CLION_ESTRUTURAS_H
+
+#endif //ESTRUTURAS_H

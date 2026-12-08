@@ -1,33 +1,3 @@
-
-/*
-Neste checkpoint não existem ainda estafetas, geradores nem named pipes. Toda a interação é feita no terminal
-da central, e o que se avalia é a gestão de processos, a interação com o tarifador, e a leitura e validação de
-comandos. Se houver sinais, estes são também vistos aqui.
-
-● Planear e definir as estruturas de dados responsáveis por gerir as definições de funcionamento na central
-e no estafeta, incluindo as estruturas de todas as mensagens previstas e o campo de tipo comum a todas.
-Definir os header files com as constantes simbólicas que registem os valores por omissão comuns e
-específicos de cada programa.
-
-● Obter os parâmetros de funcionamento da central a partir das variáveis de ambiente e dos argumentos
-opcionais -p e -m, refletindo-os nas estruturas de dados.
-
-● Lançar o tarifador, mantê-lo em execução durante toda a execução da central e comunicar com ele nos
-dois sentidos central -> tarifador, e tarifador -> central.
-
-● Implementar o comando para debug pedido <origem> <destino> <peso>, escrito pelo administrador no
-terminal da central, que simula a chegada de um pedido: a central tarifa-o através do tarifador e mostra o
-resultado. Este comando mantém-se na versão final do trabalho como ferramenta de teste e de depuração.
-
-● Iniciar a consola de administração, implementando a leitura e validação dos comandos e respetivos
-parâmetros, e a implementação completa dos comandos stats e encerra.
-
-● Garantir a verificação de instância única e a terminação ordeira, incluindo mandar terminar o tarifador,
-esperar por ele sem deixar processos pendurados e libertar os recursos criados.
-
-● makefile com os targets descritos atrás, apenas para os programas entregues nesta fase.
-*/
-
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,8 +20,8 @@ void sair(int s, siginfo_t *i, void *v) {
 int main(int argc, char** argv) {
 
     // VARIAVEIS #######################################################################################################
-    Pedido pedidos[TAMARRAYPEDIDOS] = {0};
-    Estafeta estafetas[TAMARRAESTAFETAS] = {0};
+    Pedido pedidos[TAM_ARRAY_PEDIDOS] = {0};
+    Estafeta estafetas[TAM_ARRAY_ESTAFETAS] = {0};
     StatsDePedidos stats_pedidos = {0};
 
 
@@ -86,7 +56,7 @@ int main(int argc, char** argv) {
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
     int prazoaceita = PRAZOACEITA;
-    int maxestafetas = MAXESTAFETAS > TAMARRAESTAFETAS ? TAMARRAESTAFETAS : MAXESTAFETAS ;
+    int maxestafetas = MAXESTAFETAS > TAM_ARRAY_ESTAFETAS ? TAM_ARRAY_ESTAFETAS : MAXESTAFETAS ;
     int flag_argv_prazoaceita = 0;
     int flag_argv_maxestafetas = 0;
 
@@ -101,7 +71,7 @@ int main(int argc, char** argv) {
             }
         }
         else if (strcmp(argv[i],"-m") == 0) {
-            if (argv[i+1] != NULL && atoi(argv[i+1]) > 0 && atoi(argv[i+1]) <= TAMARRAESTAFETAS) {
+            if (argv[i+1] != NULL && atoi(argv[i+1]) > 0 && atoi(argv[i+1]) <= TAM_ARRAY_ESTAFETAS) {
                 maxestafetas = atoi(argv[i+1]);
                 flag_argv_maxestafetas = 1;
             } else {
@@ -238,11 +208,11 @@ int main(int argc, char** argv) {
 
     int nbytes;
     char comando[10];
-    char buffer[TAMMAXSTR];
-    char args[TAMMAXSTR];
-    char retstr[TAMMAXSTR];
-    char origem[TAMNOMELUGAR];
-    char destino[TAMNOMELUGAR];
+    char buffer[TAM_MAX_STR];
+    char args[TAM_MAX_STR];
+    char retstr[TAM_MAX_STR];
+    char origem[TAM_NOME_LUGAR];
+    char destino[TAM_NOME_LUGAR];
     float peso;
     float tarifa;
     float distancia;
@@ -253,7 +223,7 @@ int main(int argc, char** argv) {
         //LEITURA DA INSTRUCAO
         sleep(1);
         fprintf(stdout, "\nInstrucao: ");
-        nbytes = read(STDIN_FILENO, buffer, TAMMAXSTR-2);
+        nbytes = read(STDIN_FILENO, buffer, TAM_MAX_STR-2);
 
         //VALIDA E REMOVE \n
         if (nbytes < 1 ) continue;
@@ -299,7 +269,7 @@ int main(int argc, char** argv) {
             stats_pedidos.recebidos++;
 
             // VERIFICA SE PODE ACEITAR PEDIDOS
-            if ( stats_pedidos.por_atribuir + stats_pedidos.atribuidos == TAMARRAYPEDIDOS) {
+            if ( stats_pedidos.por_atribuir + stats_pedidos.atribuidos == TAM_ARRAY_PEDIDOS) {
                 fprintf(stderr,"PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos.\n");
                 continue;
             }
@@ -346,7 +316,7 @@ int main(int argc, char** argv) {
             }
 
 
-            for (int i=0; i<TAMARRAYPEDIDOS; ++i) {
+            for (int i=0; i<TAM_ARRAY_PEDIDOS; ++i) {
 
                 if (pedidos[i].estado < POR_ATRIBUIR) { // estado < POR_ATRIBUIR -> pedidos terminados/expirados
 
@@ -356,8 +326,8 @@ int main(int argc, char** argv) {
                     pedidos[i].tarifa = tarifa;
                     pedidos[i].peso = peso;
                     pedidos[i].t_expira = time(NULL) + prazoaceita;
-                    strncpy(pedidos[i].origem,origem, TAMNOMELUGAR);
-                    strncpy(pedidos[i].destino,destino, TAMNOMELUGAR);
+                    strncpy(pedidos[i].origem,origem, TAM_NOME_LUGAR);
+                    strncpy(pedidos[i].destino,destino, TAM_NOME_LUGAR);
 
                     stats_pedidos.por_atribuir++;
                     break;
