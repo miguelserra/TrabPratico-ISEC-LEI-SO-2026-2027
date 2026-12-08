@@ -6,7 +6,7 @@
 #include "commonfuncs.h"
 #include <unistd.h>
 
-int recebeDeFileDescriptor(int fd, char* msg_recebida, int TAM_ESPERADO) {
+int recebeBytes(int fd, char* msg_recebida, int TAM_ESPERADO) {
 
     int total = 0;
 

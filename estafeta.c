@@ -9,11 +9,9 @@
 #include <sys/stat.h>
 
 #include "estruturas.h"
+#include "commonfuncs.h"
 
 int encerra = 0;
-
-
-
 
 
 int main( int argc, char** argv ) {
@@ -254,82 +252,52 @@ int main( int argc, char** argv ) {
 
         // LE DO PIPE CENTRAL->ESTAFETA
         if ( FD_ISSET( fd_central2estafeta, &fdset ) ) {
-            // tenta ler info do pipe
+
+
             char tipo_msg[TAM_TIPO];
-            int total = 0;
 
-            while (total < TAM_TIPO) {
+            // leitura do tipo de mensagem que esta no pipe
+            int res = recebeBytes( fd_central2estafeta, tipo_msg, TAM_TIPO );
 
-                nbytes = read( fd_central2estafeta, tipo_msg + total, TAM_TIPO - total );
-
-                if ( nbytes == 0 ) {
+            if (res > 0) {
+                if ( res == 1 ) {
                     fprintf( stderr, "[FALHA LEITURA DE MSG] O processo da CENTRAL parece ter terminado. A sair..." );
-                    encerra = 1;
-                    break;
+                }else if ( res == 2 ) {
+                    fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura do tipo de mensagem proveniente da CENTRAL" );
                 }
+                encerra = 1;
+                break;
+            }
 
-                if ( nbytes < 0 ) {
-                    if ( errno == EINTR ) {
-                        continue; //se interrompeu por receber sinal
+            if ( strncmp( tipo_msg, TMSG_PEDIDO, TAM_TIPO) == 0 ) {
+
+                MsgPedido msg_struct;
+                int tam_em_falta = sizeof(msg_struct) - TAM_TIPO;
+                char resto_mensagem[tam_em_falta];
+                char msg_completa_char[sizeof(MsgPedido)];
+
+                // leitura do resto da mensagem que esta no pipe
+                int res = recebeBytes( fd_central2estafeta, resto_mensagem, tam_em_falta );
+                if (res > 0) {
+                    if ( res == 1 ) {
+                        fprintf( stderr, "[FALHA LEITURA DE MSG] O processo da CENTRAL parece ter terminado. A sair..." );
+                    }else if ( res == 2 ) {
+                        fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura do corpo da mensagem proveniente da CENTRAL" );
                     }
-                    fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura de mensagem proveniente da CENTRAL" );
                     encerra = 1;
                     break;
                 }
+                memcpy(&msg_completa_char, tipo_msg, TAM_TIPO);
+                memcpy(msg_completa_char + TAM_TIPO, resto_mensagem, tam_em_falta);
+                memcpy(&msg_struct, msg_completa_char, sizeof(MsgPedido));
 
-                total += nbytes;
-            }
-
-            tipo_msg[TAM_TIPO] = '\0';
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            if (strcmp(tipo_msg, TMSG_PEDIDO) == 0) {
+            }else if ( strncmp( tipo_msg, TMSG_CEN_TERM, TAM_TIPO ) == 0 ) {
 
             }
-            if (strcmp(tipo_msg, TMSG_CEN_TERM) == 0) {
-
-            }
-            if (strcmp(tipo_msg, TMSG_EST_ACEITA) == 0) {
-
-            }
-            if (strcmp(tipo_msg, TMSG_CEN_REG) == 0) {
-
-            }
-            if (strcmp(tipo_msg, TMSG_CEN_ESTADO) == 0) {
-
-            }
-            if (strcmp(tipo_msg, TMSG_CEN_GANHOS) == 0) {
-
-            }
+            if ( strncmp( tipo_msg, TMSG_EST_ACEITA , TAM_TIPO) == 0 ) {}
+            if ( strncmp( tipo_msg, TMSG_CEN_REG , TAM_TIPO) == 0 ) {}
+            if ( strncmp( tipo_msg, TMSG_CEN_ESTADO , TAM_TIPO) == 0 ) {}
+            if ( strncmp( tipo_msg, TMSG_CEN_GANHOS , TAM_TIPO) == 0 ) {}
         }
     }
 

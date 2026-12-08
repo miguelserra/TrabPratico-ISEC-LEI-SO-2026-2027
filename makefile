@@ -21,15 +21,12 @@ estafeta: estafeta.o
 estafeta.o: estafeta.c estruturas.h
 	$(CC) $(CFLAGS) -c estafeta.c
 
-commonfuncs: commonfuncs.o
-	$(CC) commonfuncs.o -o commonfuncs
 
 commonfuncs.o: commonfuncs.c commonfuncs.h
 	$(CC) $(CFLAGS) -c commonfuncs.c
 
-
 clean:
-	rm -f *.o central estafeta commonfuncs
+	rm -f *.o central estafeta
 
 .PHONY: all run_central run_estafeta clean
 
