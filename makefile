@@ -12,7 +12,7 @@ run_estafeta: estafeta
 central: central.o
 	$(CC) central.o -o central
 
-central.o: central.c estruturas.h
+central.o: central/central.c estruturas.h
 	$(CC) $(CFLAGS) -c central.c
 
 estafeta: estafeta.o

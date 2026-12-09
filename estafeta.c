@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <string.h>
 #include <fcntl.h>
+#include <time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -19,7 +20,6 @@ int main( int argc, char** argv ) {
     setbuf( stdout, NULL );
 
     // VARIAVEIS #######################################################################################################
-    int ocupado = 0;
     int valor_da_entrega = 0;
     int ganhos = 0;
     int pid = getpid();
@@ -53,7 +53,7 @@ int main( int argc, char** argv ) {
     char nome_pipe_rececao[TAM_MAX_STR];
     sprintf( nome_pipe_rececao, ESTAFETA_PIPE_TEMPLATE, pid, "IN" );
     if ( mkfifo( nome_pipe_rececao, 0666 ) == -1 ) {
-        perror( "[FALHA NO PROGRAMA] Erro na criacao do Named Pipe CENTRAL-->ESTAFETA" );
+        perror( "[FALHA NO PROGRAMA] Erro na criacao do Named Pipe CENTRAL-->ESTAFETA\n" );
         exit( EXIT_FAILURE );
     }
 
@@ -62,7 +62,7 @@ int main( int argc, char** argv ) {
     char nome_pipe_envio[TAM_MAX_STR];
     sprintf( nome_pipe_envio, ESTAFETA_PIPE_TEMPLATE, pid, "OUT" );
     if ( mkfifo( nome_pipe_envio, 0666 ) == -1 ) {
-        perror( "[FALHA NO PROGRAMA] Erro na criacao do Named Pipe ESTAFETA-->CENTRAL" );
+        perror( "[FALHA NO PROGRAMA] Erro na criacao do Named Pipe ESTAFETA-->CENTRAL\n" );
         unlink( nome_pipe_rececao );
         exit( EXIT_FAILURE );
     }
@@ -70,7 +70,7 @@ int main( int argc, char** argv ) {
     // ABRE O NAMED PIPE CENTRAL_PIPE PARA FAZER REGISTO DO ESTAFETA NA CENTRAL ########################################
     fd_reg_central_envio = open( CENTRAL_PIPE, O_WRONLY | O_NONBLOCK );
     if ( fd_reg_central_envio == -1 ) {
-        perror( "[FALHA NO PROGRAMA] Erro na abertura para escrita do Named Pipe CENTRAL_PIPE" );
+        perror( "[FALHA NO PROGRAMA] Erro na abertura para escrita do Named Pipe CENTRAL_PIPE\n" );
         unlink( nome_pipe_rececao );
         unlink( nome_pipe_envio );
         exit( EXIT_FAILURE );
@@ -94,6 +94,12 @@ int main( int argc, char** argv ) {
 
     // ABRE O NAMED PIPE CENTRAL->ESTAFETA #############################################################################
     fd_central2estafeta = open( nome_pipe_rececao, O_RDONLY );
+    if ( fd_reg_central_envio == -1 ) {
+        perror( "[FALHA NO PROGRAMA] Erro na abertura para escrita do Named Pipe CENTRAL-->ESTAFETA\n" );
+        unlink( nome_pipe_rececao );
+        unlink( nome_pipe_envio );
+        exit( EXIT_FAILURE );
+    }
 
     // AGUARDA RESPOSTA DE ACEITACAO DO REGISTO DO ESTAFETA NA CENTRAL (BLOQUEANTE??) ##################################
     MsgEstafRegisto msg_aceitacao_registo;
@@ -133,7 +139,7 @@ int main( int argc, char** argv ) {
 
         res = select( fd_central2estafeta + 1, &fdset, NULL, NULL, &timeval );
         if ( res == -1 ) {
-            fprintf( stderr, "[FALHA NO PROGRAMA] Erro no select" );
+            fprintf( stderr, "[FALHA NO PROGRAMA] Erro no select\n" );
             break; //                                                                                       ««« SAI WHILE
         }
 
@@ -146,9 +152,9 @@ int main( int argc, char** argv ) {
             //input da consola
             char buffer[TAM_MAX_STR];
             buffer[0] = '\0';
-            res = read( STDIN_FILENO, buffer, TAM_MAX_STR - 1 );
-            if ( res <= 0 ) {
-                fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando" );
+            nbytes = read( STDIN_FILENO, buffer, TAM_MAX_STR - 1 );
+            if ( nbytes <= 0 ) {
+                fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando\n" );
                 continue;
             }
             buffer[nbytes] = '\0';
@@ -162,10 +168,10 @@ int main( int argc, char** argv ) {
                 strcpy( msg_saida_estafeta.username, nome );
 
                 if ( write( fd_estafeta2central, &msg_saida_estafeta, sizeof(msg_saida_estafeta) ) == -1 ) {
-                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de saida pelo ESTAFETA" );
+                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de saida pelo ESTAFETA\n" );
                 }
                 else {
-                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada da saida do ESTAFETA" );
+                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada da saida do ESTAFETA\n" );
                 }
                 break; //                                                                                   ««« SAI WHILE
             }
@@ -177,10 +183,10 @@ int main( int argc, char** argv ) {
                 strcpy( msg_conclui_pedido.username, nome );
 
                 if ( write( fd_estafeta2central, &msg_conclui_pedido, sizeof(msg_conclui_pedido) ) == -1 ) {
-                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA" );
+                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA\n" );
                 }
                 else {
-                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada da entrega do pedido em curso" );
+                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada da entrega do pedido em curso\n" );
                 }
                 continue;
             }
@@ -193,25 +199,25 @@ int main( int argc, char** argv ) {
                 strcpy( msg_estado.username, nome );
 
                 if ( write( fd_estafeta2central, &msg_estado, sizeof(msg_estado) ) == -1 ) {
-                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA" );
+                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA\n" );
                 }
                 else {
-                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada do pedido de informacao estado" );
+                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada do pedido de informacao estado\n" );
                 }
                 continue;
             }
 
             // Comando "ganhos" -------------------------------------------------------------------------------------------
             if ( res == 1 && strcmp( comando, "ganhos" ) == 0 ) {
-                MsgEstafPedeGanhos msg_ganhos;
+                MsgEstafInfoGanhos msg_ganhos;
                 strcpy( msg_ganhos.tipo, TMSG_EST_GANHOS );
                 strcpy( msg_ganhos.username, nome );
 
                 if ( write( fd_estafeta2central, &msg_ganhos, sizeof(msg_ganhos) ) == -1 ) {
-                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA" );
+                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a notificacao de entrega pelo ESTAFETA\n" );
                 }
                 else {
-                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada do pedido de informacao sobre ganhos" );
+                    fprintf( stdout, "[SUCESSO] A CENTRAL foi informada do pedido de informacao sobre ganhos\n" );
                 }
                 continue;
             }
@@ -219,13 +225,8 @@ int main( int argc, char** argv ) {
             // Comando aceita pedido -----------------------------------------------------------------------------------
             if ( res == 2 && strcmp( comando, "aceita" ) == 0 ) {
                 //Ocupado nao pode aceitar pedidos
-                if ( ocupado ) {
-                    fprintf( stderr, "[FALHA DE COMANDO] ESTAFETA tem pedido em curso" );
-                    continue;
-                }
-
                 if ( fd_estafeta2central == -1 ) {
-                    fprintf( stderr, "[FALHA NO PROGRAMA] Erro na abertura para escrita do Named Pipe ESTAFETA->CENTRAL" );
+                    fprintf( stderr, "[FALHA NO PROGRAMA] Erro na abertura para escrita do Named Pipe ESTAFETA->CENTRAL\n" );
                     continue;
                 }
 
@@ -235,16 +236,17 @@ int main( int argc, char** argv ) {
                 msg_aceita_pedido.id_pedido = args_id_pedido;
 
                 if ( write( fd_estafeta2central, &msg_aceita_pedido, sizeof(msg_aceita_pedido) ) == -1 ) {
-                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a aceitacao de pedido pelo ESTAFETA" );
+                    fprintf( stderr, "[FALHA COMUNICACAO COM CENTRAL] CENTRAL nao recebeu a aceitacao de pedido pelo ESTAFETA\n" );
                 }
                 else {
-                    fprintf( stdout, "[SUCESSO] ESTAFETA informou a CENTRAL que aceita pedido %d", args_id_pedido );
+                    fprintf( stdout, "[SUCESSO] ESTAFETA informou a CENTRAL que aceita pedido %d\n", args_id_pedido );
                 }
+
                 continue;
             }
 
             if ( res > 2 ) {
-                fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando" );
+                fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando\n" );
                 continue;
             }
         }
@@ -252,52 +254,100 @@ int main( int argc, char** argv ) {
 
         // LE DO PIPE CENTRAL->ESTAFETA
         if ( FD_ISSET( fd_central2estafeta, &fdset ) ) {
-
-
-            char tipo_msg[TAM_TIPO];
-
+            //
             // leitura do tipo de mensagem que esta no pipe
-            int res = recebeBytes( fd_central2estafeta, tipo_msg, TAM_TIPO );
+            char tipo_msg[TAM_TIPO];
+            encerra = recebeBytes( fd_central2estafeta, tipo_msg, TAM_TIPO );
+            avisaFalhaPipeEstafeta( encerra );
+            if ( encerra ) { break; }
 
-            if (res > 0) {
-                if ( res == 1 ) {
-                    fprintf( stderr, "[FALHA LEITURA DE MSG] O processo da CENTRAL parece ter terminado. A sair..." );
-                }else if ( res == 2 ) {
-                    fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura do tipo de mensagem proveniente da CENTRAL" );
+            //--------------------------------------------------------------------------------------------------------
+
+            if ( strncmp( tipo_msg, TMSG_CEN_REG, TAM_TIPO ) == 0 ) {
+                //central confirma registo
+                MsgConfirmaRegisto msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                if ( encerra ) { break; }
+
+                if ( msg.aceite ) {
+                    printf( "[CENTRAL] ESTAFETA registado com sucesso com o USERNAME: %s", msg.username );
                 }
-                encerra = 1;
-                break;
-            }
-
-            if ( strncmp( tipo_msg, TMSG_PEDIDO, TAM_TIPO) == 0 ) {
-
-                MsgPedido msg_struct;
-                int tam_em_falta = sizeof(msg_struct) - TAM_TIPO;
-                char resto_mensagem[tam_em_falta];
-                char msg_completa_char[sizeof(MsgPedido)];
-
-                // leitura do resto da mensagem que esta no pipe
-                int res = recebeBytes( fd_central2estafeta, resto_mensagem, tam_em_falta );
-                if (res > 0) {
-                    if ( res == 1 ) {
-                        fprintf( stderr, "[FALHA LEITURA DE MSG] O processo da CENTRAL parece ter terminado. A sair..." );
-                    }else if ( res == 2 ) {
-                        fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura do corpo da mensagem proveniente da CENTRAL" );
-                    }
-                    encerra = 1;
-                    break;
+                else {
+                    fprintf( stderr, "[CENTRAL-ERRO] Ja existem um ESTAFETA com o USERNAME: %s. A terminar...\n", msg.username );
                 }
-                memcpy(&msg_completa_char, tipo_msg, TAM_TIPO);
-                memcpy(msg_completa_char + TAM_TIPO, resto_mensagem, tam_em_falta);
-                memcpy(&msg_struct, msg_completa_char, sizeof(MsgPedido));
-
-            }else if ( strncmp( tipo_msg, TMSG_CEN_TERM, TAM_TIPO ) == 0 ) {
-
             }
-            if ( strncmp( tipo_msg, TMSG_EST_ACEITA , TAM_TIPO) == 0 ) {}
-            if ( strncmp( tipo_msg, TMSG_CEN_REG , TAM_TIPO) == 0 ) {}
-            if ( strncmp( tipo_msg, TMSG_CEN_ESTADO , TAM_TIPO) == 0 ) {}
-            if ( strncmp( tipo_msg, TMSG_CEN_GANHOS , TAM_TIPO) == 0 ) {}
+            else if ( strncmp( tipo_msg, TMSG_ANUNCIO, TAM_TIPO ) == 0 ) {
+                //anuncio de pedido
+                MsgAnuncio msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                if ( encerra ) { break; }
+
+                //https://www.w3schools.com/c/c_date_time.php
+                time_t t_expira = msg.pedido.t_expira;
+                struct tm* t = localtime( &t_expira );
+
+                printf( "[CENTRAL] *** NOVO ANUNCIO ***\n" );
+                printf( "\t\tPedido ID: %d\n", msg.pedido.id );
+                printf( "\t\tOrigem: %s\n", msg.pedido.origem );
+                printf( "\t\tDestino: %s\n", msg.pedido.destino );
+                printf( "\t\tPeso: %.2f kg\n", msg.pedido.peso );
+                printf( "\t\tVALOR: %.2f euros\n", msg.pedido.tarifa );
+                printf( "\t\tEXPIRA AS %02d:%02d:%02d\n", t->tm_hour, t->tm_min, t->tm_sec );
+            }
+            else if ( strncmp( tipo_msg, TMSG_CEN_ATRIBUI, TAM_TIPO ) == 0 ) {
+                //central dá feedback se estafeta fica com pedido
+                MsgAtribuiPedido msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                if ( encerra ) { break; }
+
+                if ( msg.estado_pedido < 0 ) {
+                    printf( "[CENTRAL-ERRO] Pedido com ID: %d nao existe\n", msg.id_pedido );
+                }
+                else if ( msg.estado_pedido == EM_CURSO ) {
+                    printf( "[CENTRAL] %s atribuido o Pedido %d\n", msg.atribuido ? "Foi-lhe" : "Nao lhe foi", msg.id_pedido );
+                }
+                else {
+                    printf( "[CENTRAL] O Pedido %d esta %s\n", msg.id_pedido, arr_estados_pedido[msg.estado_pedido] );
+                }
+            }
+            else if ( strncmp( tipo_msg, TMSG_CEN_ESTADO, TAM_TIPO ) == 0 ) {
+                MsgInfoEstado msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                if ( encerra ) { break; }
+
+                if ( msg.ocupado ) {
+                    printf( "[CENTRAL] (-) ESTAFETA OCUPADO (-)\n" );
+                    printf( "\t\tPedido ID: %d\n", msg.pedido.id );
+                    printf( "\t\tOrigem: %s\n", msg.pedido.origem );
+                    printf( "\t\tDestino: %s\n", msg.pedido.destino );
+                    printf( "\t\tPeso: %.2f kg\n", msg.pedido.peso );
+                    printf( "\t\tVALOR: %.2f euros\n", msg.pedido.tarifa );
+                }
+                else {
+                    printf( "[CENTRAL] (/) ESTAFETA LIVRE (/)\n" );
+                }
+            }
+            else if ( strncmp( tipo_msg, TMSG_CEN_GANHOS, TAM_TIPO ) == 0 ) {
+                MsgInfoGanhos msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                if ( encerra ) { break; }
+
+                printf( "[CENTRAL] $ STATS DO ESTAFETA $\n" );
+                printf( "\t\tTotal de entregas concluidas:\t%d\n", msg.tot_entregas_conc );
+                printf( "\t\tSaldo acumulado de ganhos:\t%.2f\n", msg.ganhos_acumulados );
+            }
+            else if ( strncmp( tipo_msg, TMSG_CEN_TERM, TAM_TIPO ) == 0 ) {
+                //central vai fechar por hoje
+                MsgTerminaEst msg;
+                encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
+                avisaFalhaPipeEstafeta( encerra );
+                break; //TERMINA O ESTAFETA!
+            }
         }
     }
 
