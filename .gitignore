@@ -1,5 +1,6 @@
 # Objetos e executáveis
 *.o
+*.old
 central
 estafeta
 gerador
