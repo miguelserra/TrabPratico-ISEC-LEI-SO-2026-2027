@@ -26,7 +26,7 @@ central: central.o central_gestor_pedidos.o central_housekeeper.o \
 central.o: central_files/central.c central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central.c
 
-central_gestor_pedidos.o: central_files/central_gestor_pedidos.c central_files/central_gestor_pedidos.h central_files/central.h estruturas.h
+central_gestor_pedidos.o: central_files/central_gestao_pedidos.c central_files/central_gestao_pedidos.h central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central_gestor_pedidos.c
 
 central_housekeeper.o: central_files/central_housekeeper.c central_files/central_housekeeper.h central_files/central.h estruturas.h

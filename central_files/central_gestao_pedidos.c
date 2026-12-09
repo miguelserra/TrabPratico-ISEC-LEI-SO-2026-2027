@@ -7,7 +7,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "central_gestor_pedidos.h"
+#include "central_gestao_pedidos.h"
 #include "central_tarifador.h"
 
 int criaPedido( DadosCentral* dados_glob, char* args, int id_pedido ) {

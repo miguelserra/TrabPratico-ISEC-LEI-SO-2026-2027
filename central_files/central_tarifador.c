@@ -16,7 +16,7 @@ int iniciaTarifador( DadosCentral* dados_glob ) {
     // CAMINHO PARA TARIFADOR ###############################################################################################
     char path_tarifador[256];
 
-    if ( getenv( "BINDIR" ) != NULL && strlen( getenv( "BINDIR" ) ) > 0 && strlen( getenv( "BINDIR" ) ) < 255 ) {
+    if ( getenv( "BINDIR" ) != NULL && strlen( getenv( "BINDIR" ) ) < 255 ) {
         strcpy( path_tarifador, getenv( "BINDIR" ) );
     }
     else {
@@ -120,7 +120,7 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
     int len_args = strlen( args );
     args[len_args] = '\n';
     args[len_args + 1] = '\0';
-    nbytes = write(dados_glob->fd_envio_tarifador, args, len_args+1);
+    nbytes = write( dados_glob->fd_envio_tarifador, args, len_args + 1 );
 
     if ( nbytes < 0 ) {
         fprintf( stderr, "[FALHA TARIFADOR] Erro no escrever para o tarifador.\n" );
@@ -130,7 +130,7 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
     // LE REPOSTA DO TARIFADOR
     buffer[0] = '\0';
     while ( 1 ) {
-        nbytes = read(dados_glob->fd_rececao_tarifador, retstr, sizeof(retstr)-1);
+        nbytes = read( dados_glob->fd_rececao_tarifador, retstr, sizeof(retstr) - 1 );
 
         if ( nbytes < 1 ) {
             fprintf( stderr, "[FALHA TARIFADOR] Erro a ler do tarifador.\n" );
@@ -155,7 +155,7 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
 
 
 void encerraTarifador( DadosCentral* dados_glob ) {
-    close(dados_glob->fd_envio_tarifador);
-    waitpid(dados_glob->pid_tarifador, NULL, 0);
-    close(dados_glob->fd_rececao_tarifador);
+    close( dados_glob->fd_envio_tarifador );
+    waitpid( dados_glob->pid_tarifador, NULL, 0 );
+    close( dados_glob->fd_rececao_tarifador );
 }

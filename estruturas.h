@@ -44,7 +44,6 @@
 #define PERDIDO 2
 #define POR_ATRIBUIR 3
 #define EM_CURSO 4
-const char* arr_estados_pedido[] = {"concluido", "expirado", "perdido", "por atribuir", "em curso"};
 
 //STRUCTS DE "OBJETOS"
 typedef struct{

@@ -37,4 +37,7 @@ typedef struct{
 
 } DadosCentral;
 
-#endif
+void printStats( DadosCentral* dados_glob );
+void configCentral( DadosCentral* dados_glob, int argc, char** argv );
+
+#endif //CENTRAL_H
