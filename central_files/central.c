@@ -9,6 +9,10 @@
 #include <time.h>
 #include <sys/stat.h>
 
+#include "central.h"
+
+#include "central_gestor_pedidos.h"
+#include "central_tarifador.h"
 #include "../estruturas.h"
 
 volatile sig_atomic_t encerra = 0;
@@ -21,11 +25,8 @@ void sair(int s, siginfo_t *i, void *v) {
 
 int main(int argc, char** argv) {
 
-    // VARIAVEIS #######################################################################################################
-    Pedido pedidos[TAM_ARRAY_PEDIDOS] = {0};
-    Estafeta estafetas[TAM_ARRAY_ESTAFETAS] = {0};
-    StatsDePedidos stats_pedidos = {0};
-
+    // DADOS ################################
+    DadosCentral dados_glob = {0};
 
     //##################################################################################################################
     // IMPRIME DE IMEDIATTO NA CONSOLA #################################################################################
@@ -57,15 +58,15 @@ int main(int argc, char** argv) {
     //##################################################################################################################
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
-    int prazoaceita = PRAZOACEITA;
-    int maxestafetas = MAXESTAFETAS > TAM_ARRAY_ESTAFETAS ? TAM_ARRAY_ESTAFETAS : MAXESTAFETAS ;
+    dados_glob.prazoaceita = PRAZOACEITA;
+    dados_glob.maxestafetas = MAXESTAFETAS > TAM_ARRAY_ESTAFETAS ? TAM_ARRAY_ESTAFETAS : MAXESTAFETAS ;
     int flag_argv_prazoaceita = 0;
     int flag_argv_maxestafetas = 0;
 
     for (int i = 1; i < argc; i+=2) {
         if (strcmp(argv[i],"-p") == 0) {
             if (argv[i+1] != NULL && atoi(argv[i+1]) > 0) {
-                prazoaceita = atoi(argv[i+1]);
+                dados_glob.prazoaceita = atoi(argv[i+1]);
                 flag_argv_prazoaceita = 1;
             } else {
                 fprintf(stderr,"[FALHA NO PROGRAMA] Erro na leitura do parametro '-p'. Valor invalido. A terminar...\n");
@@ -74,7 +75,7 @@ int main(int argc, char** argv) {
         }
         else if (strcmp(argv[i],"-m") == 0) {
             if (argv[i+1] != NULL && atoi(argv[i+1]) > 0 && atoi(argv[i+1]) <= TAM_ARRAY_ESTAFETAS) {
-                maxestafetas = atoi(argv[i+1]);
+                dados_glob.maxestafetas = atoi(argv[i+1]);
                 flag_argv_maxestafetas = 1;
             } else {
                 fprintf(stderr,"[FALHA NO PROGRAMA] Erro na leitura do parametro '-m'. Valor invalido. A terminar...\n");
@@ -93,7 +94,7 @@ int main(int argc, char** argv) {
     if (!flag_argv_prazoaceita) {
         char* va_prazoaceita = getenv("PRAZOACEITA");
         if (va_prazoaceita != NULL && atoi(va_prazoaceita) > 0){
-            prazoaceita = atoi(va_prazoaceita);
+            dados_glob.prazoaceita = atoi(va_prazoaceita);
         } else {
             fprintf(stderr,"[AVISO] Falha na leitura de variavel de ambiente PRAZOACEITA. Atribuido valor por omissao.\n");
         }
@@ -103,7 +104,7 @@ int main(int argc, char** argv) {
     if (!flag_argv_maxestafetas) {
         char* va_maxestafetas = getenv("MAXESTAFETAS");
         if (va_maxestafetas != NULL && atoi(va_maxestafetas) > 0 && atoi(va_maxestafetas) <= 30){
-            maxestafetas = atoi(va_maxestafetas);
+            dados_glob.maxestafetas = atoi(va_maxestafetas);
         } else {
             fprintf(stderr,"[AVISO] Erro na leitura de variavel de ambiente MAXESTAFETAS. Atribuido valor por omissao.\n");
         }
@@ -262,89 +263,21 @@ int main(int argc, char** argv) {
             fprintf(stdout, "\n+--------------+----------+\n");
             fprintf(stdout, "|   PEDIDOS    |  TOTAIS  |\n");
             fprintf(stdout, "+--------------+----------+\n");
-            fprintf(stdout, "|  RECEBIDOS   |   %3d    |\n", stats_pedidos.recebidos);
-            fprintf(stdout, "|  ATRIBUIDOS  |   %3d    |\n", stats_pedidos.atribuidos);
-            fprintf(stdout, "|  CONCLUIDOS  |   %3d    |\n", stats_pedidos.concluidos);
-            fprintf(stdout, "|  EXPIRADOS   |   %3d    |\n", stats_pedidos.expirados);
-            fprintf(stdout, "|  PERDIDOS    |   %3d    |\n", stats_pedidos.perdidos);
+            fprintf(stdout, "|  RECEBIDOS   |   %3d    |\n", dados_glob.stats_pedidos.recebidos);
+            fprintf(stdout, "|  ATRIBUIDOS  |   %3d    |\n", dados_glob.stats_pedidos.atribuidos);
+            fprintf(stdout, "|  CONCLUIDOS  |   %3d    |\n", dados_glob.stats_pedidos.concluidos);
+            fprintf(stdout, "|  EXPIRADOS   |   %3d    |\n", dados_glob.stats_pedidos.expirados);
+            fprintf(stdout, "|  PERDIDOS    |   %3d    |\n", dados_glob.stats_pedidos.perdidos);
             fprintf(stdout, "+--------------+----------+\n\n");
 
             fprintf(stdout, "+-------------------------+----------+\n");
-            fprintf(stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", stats_pedidos.valor_total_entregas);
+            fprintf(stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", dados_glob.stats_pedidos.valor_total_entregas);
             fprintf(stdout, "+-------------------------+----------+\n");
 
         }
         else if (strcmp(comando, "pedido") == 0) //#####################################################################
         {
-            stats_pedidos.recebidos++;
-
-            // VERIFICA SE PODE ACEITAR PEDIDOS
-            if ( stats_pedidos.por_atribuir + stats_pedidos.atribuidos == TAM_ARRAY_PEDIDOS) {
-                fprintf(stderr,"PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos.\n");
-                continue;
-            }
-
-            // LE E VALIDA ARGUMENTOS
-            if (sscanf(args, "%14s %14s %f %[^\n]", origem, destino, &peso, buffer) != 3) {
-                fprintf(stderr,"PEDIDO ANULADO: Erro no comando pedido -> formato: pedido <origem> <destino> <peso>.\n");
-                continue;
-            }
-
-            // ENVIA PEDIDO PARA TARIFADOR
-            int len_args = strlen(args);
-            args[len_args] = '\n';
-            args[len_args+1] = '\0';
-            nbytes = write(fd_central[1], args, len_args+1);
-
-            if(nbytes < 0){
-                fprintf(stderr,"PEDIDO ANULADO: Erro no escrever para o tarifador.\n");
-                continue;
-            }
-
-            // LE REPOSTA DO TARIFADOR
-            buffer[0] = '\0';
-            while(1) {
-                nbytes = read(fd_tarifador[0], retstr, sizeof(retstr)-1);
-
-                if (nbytes < 1) {
-                    fprintf(stderr,"Erro a ler do tarifador.\n");
-                    break;
-                }
-
-                retstr[nbytes] = '\0';
-                strncat(buffer, retstr,nbytes);
-
-                if (retstr[nbytes-1] == '\n') {
-                    fprintf(stdout, "* tarifador respondeu: %s", buffer);
-                    break;
-                }
-            }
-
-            if (sscanf(buffer,"%f %f", &distancia, &tarifa) != 2 || strcmp(buffer, "0.0 0.00\n") == 0 ) {
-                fprintf(stderr,"PEDIDO ANULADO: Erro no calculo da tarifa.\n");
-                continue;
-            }
-
-
-            for (int i=0; i<TAM_ARRAY_PEDIDOS; ++i) {
-
-                if (pedidos[i].estado < POR_ATRIBUIR) { // estado < POR_ATRIBUIR -> pedidos terminados/expirados
-
-                    pedidos[i].estado = POR_ATRIBUIR;
-                    pedidos[i].id = 9999;
-                    pedidos[i].distancia = distancia;
-                    pedidos[i].tarifa = tarifa;
-                    pedidos[i].peso = peso;
-                    pedidos[i].t_expira = time(NULL) + prazoaceita;
-                    strncpy(pedidos[i].origem,origem, TAM_NOME_LUGAR);
-                    strncpy(pedidos[i].destino,destino, TAM_NOME_LUGAR);
-
-                    stats_pedidos.por_atribuir++;
-                    break;
-                }
-            }
-
-
+            criaPedido(&dados_glob, args, 9999);
         }
         else //#########################################################################################################
         {

@@ -20,7 +20,8 @@ run_estafeta: estafeta
 
 central: central.o central_gestor_pedidos.o central_housekeeper.o \
          central_pipe_estafeta.o central_pipe.o central_tarifador.o commonfuncs.o
-	$(CC) $(CFLAGS) $^ -o central
+	$(CC) $(CFLAGS) central.o central_gestor_pedidos.o central_housekeeper.o \
+	central_pipe_estafeta.o central_pipe.o central_tarifador.o commonfuncs.o -o central
 
 central.o: central_files/central.c central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central.c
