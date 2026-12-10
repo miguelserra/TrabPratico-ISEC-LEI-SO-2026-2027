@@ -29,8 +29,8 @@ void* atendimentoCentral( void* pvoid_dados ) {
             continue;
         }
 
-        //--------------------------------------------------------------------------------------------------------
-
+        // --------------------------------------------------------------------------------------------------------
+        // RECEBE MSG PEDIDO
         if ( strncmp( tipo_msg, TMSG_PEDIDO, TAM_TIPO ) == 0 ) {
             //central confirma registo
             MsgPedido msg;
@@ -44,8 +44,8 @@ void* atendimentoCentral( void* pvoid_dados ) {
             continue;
         }
 
-        //--------------------------------------------------------------------------------------------------------
-
+        // --------------------------------------------------------------------------------------------------------
+        // RECEBE MSG PEDIDO REGISTO ESTAFETA
         if ( strncmp( tipo_msg, TMSG_CEN_REG, TAM_TIPO ) == 0 ) {
             //central confirma registo
             MsgEstafRegisto msg;
@@ -109,6 +109,7 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     float peso;
     float distancia;
     float tarifa;
+    char buffer[TAM_MAX_STR];
 
     pdados->info_pedidos.recebidos++;
 
@@ -118,6 +119,13 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
         return 1;
     }
 
+    // LE O CORPO DA MSG PEDIDO E VALIDA ARGUMENTOS
+    if ( sscanf( pmsg->corpo, "%4d %14s %14s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
+        fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: Formato invadido do corpo da mensagem do pedido\n" );
+        return 1;
+    }
+
+    // PEDE AO TARIFADOR A DISTANCIA E TARIFA
     if ( calculaTarifa( pdados, pmsg->corpo, &distancia, &tarifa ) == EXIT_FAILURE ) {
         return 1;
     }
