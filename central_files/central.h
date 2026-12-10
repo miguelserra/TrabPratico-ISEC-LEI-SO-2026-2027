@@ -13,31 +13,28 @@ typedef struct{
     // VARS DE INFORMACAO ################################
     Pedido pedidos[TAM_ARRAY_PEDIDOS];
     Estafeta estafetas[TAM_ARRAY_ESTAFETAS];
-    StatsDePedidos stats_pedidos;
-    int num_estafetas;
-
+    InfoPedidos info_pedidos;
 
     // VARS DE CONFIGS
-    int prazoaceita;
-    int maxestafetas;
+    int prazo_aceitacao_pedido;
 
     // VARDS CONTROLO
     int encerra;
 
-    // FD CENTRAL_PIPE
+    // CENTRAL_PIPE
     int fd_central_pipe;
 
-    // PID e FD TARIFADOR
+    // TARIFADOR
     pid_t pid_tarifador;
     int fd_envio_tarifador;
     int fd_rececao_tarifador;
 
     // MUTEXES
-    pthread_mutex_t mutex;
+    pthread_mutex_t* mutex;
 
 } DadosCentral;
 
 void printStats( DadosCentral* dados_glob );
-void configCentral( DadosCentral* dados_glob, int argc, char** argv );
+void configsProgCentral( DadosCentral* dados_glob, int argc, char** argv );
 
 #endif //CENTRAL_H

@@ -14,6 +14,10 @@
 
 int encerra = 0;
 
+void printEntregaEmCurso( MsgInfoEstado* pmsg );
+void printAnuncioPedido( MsgAnuncio* pmsg );
+void printGanhosEstafeta( MsgInfoGanhos* pmsg );
+void avisaFalhaCentralPipe( int res );
 
 int main( int argc, char** argv ) {
     // IMPRIME DE IMEDIATTO NA CONSOLA #################################################################################
@@ -122,6 +126,7 @@ int main( int argc, char** argv ) {
     // #################################################################################################################
     // SE O REGISTO TEVE SUCESSO, ESTAFETA INICIA INTERFACE DE COMANDOS + COMUNICAÇAO BIDIRECCIONAL COM A CENTRAL ######
 
+
     // ABRE O NAMED PIPE ESTAFETA->CENTRAL #############################################################################
     fd_estafeta2central = open( nome_pipe_envio, O_WRONLY );
 
@@ -143,7 +148,7 @@ int main( int argc, char** argv ) {
             break; //                                                                                       ««« SAI WHILE
         }
 
-
+        // ################################################################################################################
         // LE DO TECLADO
         if ( FD_ISSET( STDIN_FILENO, &fdset ) ) {
             comando[0] = '\0';
@@ -251,14 +256,14 @@ int main( int argc, char** argv ) {
             }
         }
 
-
+        // ################################################################################################################
         // LE DO PIPE CENTRAL->ESTAFETA
         if ( FD_ISSET( fd_central2estafeta, &fdset ) ) {
             //
             // leitura do tipo de mensagem que esta no pipe
             char tipo_msg[TAM_TIPO];
             encerra = recebeBytes( fd_central2estafeta, tipo_msg, TAM_TIPO );
-            avisaFalhaPipeEstafeta( encerra );
+            avisaFalhaCentralPipe( encerra );
             if ( encerra ) { break; }
 
             //--------------------------------------------------------------------------------------------------------
@@ -267,7 +272,7 @@ int main( int argc, char** argv ) {
                 //central confirma registo
                 MsgConfirmaRegisto msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 if ( encerra ) { break; }
 
                 if ( msg.aceite ) {
@@ -281,26 +286,16 @@ int main( int argc, char** argv ) {
                 //anuncio de pedido
                 MsgAnuncio msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 if ( encerra ) { break; }
 
-                //https://www.w3schools.com/c/c_date_time.php
-                time_t t_expira = msg.pedido.t_expira;
-                struct tm* t = localtime( &t_expira );
-
-                printf( "[CENTRAL] *** NOVO ANUNCIO ***\n" );
-                printf( "\t\tPedido ID: %d\n", msg.pedido.id );
-                printf( "\t\tOrigem: %s\n", msg.pedido.origem );
-                printf( "\t\tDestino: %s\n", msg.pedido.destino );
-                printf( "\t\tPeso: %.2f kg\n", msg.pedido.peso );
-                printf( "\t\tVALOR: %.2f euros\n", msg.pedido.tarifa );
-                printf( "\t\tEXPIRA AS %02d:%02d:%02d\n", t->tm_hour, t->tm_min, t->tm_sec );
+                printAnuncioPedido( &msg );
             }
             else if ( strncmp( tipo_msg, TMSG_CEN_ATRIBUI, TAM_TIPO ) == 0 ) {
                 //central dá feedback se estafeta fica com pedido
                 MsgAtribuiPedido msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 if ( encerra ) { break; }
 
                 if ( msg.estado_pedido < 0 ) {
@@ -316,16 +311,12 @@ int main( int argc, char** argv ) {
             else if ( strncmp( tipo_msg, TMSG_CEN_ESTADO, TAM_TIPO ) == 0 ) {
                 MsgInfoEstado msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 if ( encerra ) { break; }
 
                 if ( msg.ocupado ) {
                     printf( "[CENTRAL] (-) ESTAFETA OCUPADO (-)\n" );
-                    printf( "\t\tPedido ID: %d\n", msg.pedido.id );
-                    printf( "\t\tOrigem: %s\n", msg.pedido.origem );
-                    printf( "\t\tDestino: %s\n", msg.pedido.destino );
-                    printf( "\t\tPeso: %.2f kg\n", msg.pedido.peso );
-                    printf( "\t\tVALOR: %.2f euros\n", msg.pedido.tarifa );
+                    printEntregaEmCurso( &msg );
                 }
                 else {
                     printf( "[CENTRAL] (/) ESTAFETA LIVRE (/)\n" );
@@ -334,18 +325,16 @@ int main( int argc, char** argv ) {
             else if ( strncmp( tipo_msg, TMSG_CEN_GANHOS, TAM_TIPO ) == 0 ) {
                 MsgInfoGanhos msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 if ( encerra ) { break; }
 
-                printf( "[CENTRAL] $ STATS DO ESTAFETA $\n" );
-                printf( "\t\tTotal de entregas concluidas:\t%d\n", msg.tot_entregas_conc );
-                printf( "\t\tSaldo acumulado de ganhos:\t%.2f\n", msg.ganhos_acumulados );
+                printGanhosEstafeta( &msg );
             }
             else if ( strncmp( tipo_msg, TMSG_CEN_TERM, TAM_TIPO ) == 0 ) {
                 //central vai fechar por hoje
                 MsgTerminaEst msg;
                 encerra = recebeCorpoMsg( fd_central2estafeta, tipo_msg, &msg, sizeof(msg) );
-                avisaFalhaPipeEstafeta( encerra );
+                avisaFalhaCentralPipe( encerra );
                 break; //TERMINA O ESTAFETA!
             }
         }
@@ -357,4 +346,43 @@ int main( int argc, char** argv ) {
     unlink( nome_pipe_envio );
 
     return 0;
+}
+
+void printAnuncioPedido( MsgAnuncio* pmsg ) {
+    //https://www.w3schools.com/c/c_date_time.php
+    time_t t_expira = pmsg->pedido.t_expira;
+    struct tm* t = localtime( &t_expira );
+
+    printf( "[CENTRAL] *** NOVO ANUNCIO ***\n" );
+    printf( "\t\tPedido ID: %d\n", pmsg->pedido.id );
+    printf( "\t\tOrigem: %s\n", pmsg->pedido.origem );
+    printf( "\t\tDestino: %s\n", pmsg->pedido.destino );
+    printf( "\t\tPeso: %.2f kg\n", pmsg->pedido.peso );
+    printf( "\t\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
+    printf( "\t\tEXPIRA AS %02d:%02d:%02d\n", t->tm_hour, t->tm_min, t->tm_sec );
+};
+
+void printEntregaEmCurso( MsgInfoEstado* pmsg ) {
+    printf( "\t\tPedido ID: %d\n", pmsg->pedido.id );
+    printf( "\t\tOrigem: %s\n", pmsg->pedido.origem );
+    printf( "\t\tDestino: %s\n", pmsg->pedido.destino );
+    printf( "\t\tPeso: %.2f kg\n", pmsg->pedido.peso );
+    printf( "\t\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
+}
+
+void printGanhosEstafeta( MsgInfoGanhos* pmsg ) {
+    printf( "[CENTRAL] $ STATS DO ESTAFETA $\n" );
+    printf( "\t\tTotal de entregas concluidas:\t%d\n", pmsg->tot_entregas_conc );
+    printf( "\t\tSaldo acumulado de ganhos:\t%.2f\n", pmsg->ganhos_acumulados );
+}
+
+void avisaFalhaCentralPipe( int res ) {
+    switch ( res ) {
+        case 1:
+            fprintf( stderr, "[FALHA LEITURA DE MSG] O processo da CENTRAL parece ter terminado. A sair..." );
+            break;
+        case 2:
+            fprintf( stderr, "[FALHA LEITURA DE MSG] Erro na leitura do corpo da mensagem proveniente da CENTRAL" );
+            break;
+    }
 }

@@ -2,15 +2,15 @@
 // Created by miguel on 08/12/2026.
 //
 
-#ifndef CENTRAL_ADMIN_H
-#define CENTRAL_ADMIN_H
+#ifndef CENTRAL_TARIFADOR_H
+#define CENTRAL_TARIFADOR_H
 
 #include "central.h"
 
-int iniciaTarifador(DadosCentral *dados_glob);
+int iniciaTarifador(DadosCentral *pdados);
 
-int calculaTarifa(DadosCentral *dados_glob, char *args, float *distancia, float *tarifa);
+int calculaTarifa(DadosCentral *pdados, char *args, float *pdistancia, float *ptarifa);
 
 void encerraTarifador(DadosCentral *dados_glob);
 
-#endif //CENTRAL_ADMIN_H
+#endif //CENTRAL_TARIFADOR_H

@@ -11,7 +11,7 @@
 
 #include "central_tarifador.h"
 
-int iniciaTarifador( DadosCentral* dados_glob ) {
+int iniciaTarifador( DadosCentral* pdados ) {
     // ######################################################################################################################
     // CAMINHO PARA TARIFADOR ###############################################################################################
     char path_tarifador[256];
@@ -102,16 +102,16 @@ int iniciaTarifador( DadosCentral* dados_glob ) {
     // ######################################################################################################################
     // GUARDA OS DADOS DO TARIFADOR #########################################################################################
 
-    dados_glob->pid_tarifador = pid;
-    dados_glob->fd_envio_tarifador = fd_central[1];
-    dados_glob->fd_rececao_tarifador = fd_tarifador[0];
+    pdados->pid_tarifador = pid;
+    pdados->fd_envio_tarifador = fd_central[1];
+    pdados->fd_rececao_tarifador = fd_tarifador[0];
 
 
     return EXIT_SUCCESS;
 }
 
 
-int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float* tarifa ) {
+int calculaTarifa( DadosCentral* pdados, char* args, float* pdistancia, float* ptarifa ) {
     int nbytes;
     char buffer[TAM_MAX_STR];
     char retstr[TAM_MAX_STR];
@@ -120,7 +120,7 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
     int len_args = strlen( args );
     args[len_args] = '\n';
     args[len_args + 1] = '\0';
-    nbytes = write( dados_glob->fd_envio_tarifador, args, len_args + 1 );
+    nbytes = write( pdados->fd_envio_tarifador, args, len_args + 1 );
 
     if ( nbytes < 0 ) {
         fprintf( stderr, "[FALHA TARIFADOR] Erro no escrever para o tarifador.\n" );
@@ -130,7 +130,7 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
     // LE REPOSTA DO TARIFADOR
     buffer[0] = '\0';
     while ( 1 ) {
-        nbytes = read( dados_glob->fd_rececao_tarifador, retstr, sizeof(retstr) - 1 );
+        nbytes = read( pdados->fd_rececao_tarifador, retstr, sizeof(retstr) - 1 );
 
         if ( nbytes < 1 ) {
             fprintf( stderr, "[FALHA TARIFADOR] Erro a ler do tarifador.\n" );
@@ -145,8 +145,8 @@ int calculaTarifa( DadosCentral* dados_glob, char* args, float* distancia, float
         }
     }
 
-    if ( sscanf( buffer, "%f %f", distancia, tarifa ) != 2 || strcmp( buffer, "0.0 0.00\n" ) == 0 ) {
-        fprintf( stderr, "PEDIDO ANULADO: Erro no calculo da tarifa.\n" );
+    if ( sscanf( buffer, "%f %f", pdistancia, ptarifa ) != 2 || strcmp( buffer, "0.0 0.00\n" ) == 0 ) {
+        fprintf( stderr, "[FALHA TARIFADOR] PEDIDO ANULADO: Erro no calculo da tarifa.\n" );
         return EXIT_FAILURE;
     }
 

@@ -4,11 +4,12 @@
 #define TAM_MAX_STR 100
 #define TAM_ARRAY_ESTAFETAS 20
 #define TAM_ARRAY_PEDIDOS 30
-#define TAM_NOME_LUGAR 15
+#define TAM_NOME_LUGAR 16
 #define TAM_USERNAME 20
 #define TAM_TIPO 12
 #define TAM_CORPO 50
 #define TAM_CMD 10
+#define TAM_FIFO 24
 
 #define INTMIN 2
 #define INTMAX 10
@@ -22,8 +23,8 @@
 #define CENTRAL_PIPE "./fifo_central"
 #define ESTAFETA_PIPE_TEMPLATE "./fifo_estafeta%d_%s"
 
-#define TMSG_PEDIDO "Pedido"
-#define TMSG_ANUNCIO "Anuncio"
+#define TMSG_PEDIDO "RegPedido"
+#define TMSG_ANUNCIO "AnuncioPed"
 
 #define TMSG_CEN_REG "RegEst"
 #define TMSG_CEN_ATRIBUI "AtribPedido"
@@ -45,23 +46,30 @@
 #define POR_ATRIBUIR 3
 #define EM_CURSO 4
 
+//CODIFICACAO ESTADOS DOS ESTAFETAS
+#define LUGARVAGO 0
+#define LIVRE 1
+#define OCUPADO 2
+#define CALOIRO 3
+
 //STRUCTS DE "OBJETOS"
 typedef struct{
     int id;
     float tarifa;
-    char origem[TAM_NOME_LUGAR]; // livre= 0, ocupado = 1
+    char origem[TAM_NOME_LUGAR];
     char destino[TAM_NOME_LUGAR];
     float peso;
     float distancia;
     int t_expira; //= prazo aceitaçao quando criado = tempo sistema + prazo
-    int estado;
+    int estado; //ver codificacao estado pedidos
 } Pedido;
 
 typedef struct{
-    int ocupado; // livre= 0, ocupado = 1
     char username[TAM_USERNAME];
-    int pid;
-    Pedido* pedido;
+    int id_estafeta;
+    int estado; // ver codificacao estados estafeta
+    char nome_pipe[TAM_FIFO];
+    Pedido* ppedido_atribuido;
 } Estafeta;
 
 typedef struct{
@@ -72,8 +80,7 @@ typedef struct{
     int expirados;
     int perdidos;
     float valor_total_entregas;
-} StatsDePedidos;
-
+} InfoPedidos;
 
 //STRUCTS DE MENSAGENS
 typedef struct{

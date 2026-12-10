@@ -5,21 +5,19 @@
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <fcntl.h>
-#include <time.h>
-#include <sys/stat.h>
+
 
 #include "central.h"
-
-#include "central_gestao_pedidos.h"
-#include "central_pipe.h"
+#include "central_atendimento.h"
+#include "central_housekeeper.h"
+#include "central_pipe_estafeta.h"
 #include "central_tarifador.h"
 #include "../estruturas.h"
 
 volatile sig_atomic_t encerra = 0;
 
 void sair( int s, siginfo_t* i, void* v ) {
-    fprintf( stderr, "\n[ENCERRAR] Sinal de termino recebido. A terminar...\n" );
+    fprintf( stderr, "\n[ENCERRAR] Sinal %d recebido. A terminar...\n", s );
     encerra = 1;
 }
 
@@ -41,7 +39,11 @@ int main( int argc, char** argv ) {
     sigemptyset( &sa.sa_mask );
     sigaction( SIGINT, &sa, NULL );
     sigaction( SIGPIPE, &sa, NULL );
-    sigaction( SIGCHLD, &sa, NULL );
+
+
+    //##################################################################################################################
+    // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
+    configsProgCentral( &dados_glob, argc, argv );
 
     // ######################################################################################################################
     // TARIFADOR ###############################################################################################
@@ -50,21 +52,24 @@ int main( int argc, char** argv ) {
     }
 
     //##################################################################################################################
-    // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
-    configCentral( &dados_glob, argc, argv );
-
-    //##################################################################################################################
     // CENTRAL_PIPE
-    iniciaCentralPipe( &dados_glob );
+    if ( iniciaCentralPipe( &dados_glob ) == EXIT_FAILURE ) {
+        encerraTarifador( &dados_glob );
+        return EXIT_FAILURE;
+    }
 
 
     //##################################################################################################################
-    // INICIALIZACAO DOS MUTEXES ******************************************
-
+    // INICIALIZACAO DO MUTEX GLOBAL ******************************************
+    pthread_mutex_t mutex;
+    dados_glob.mutex = &mutex;
 
     //##################################################################################################################
     // CRIACAO DAS THREADS *********************************************
-
+    pthread_t th_central_pipe;
+    pthread_t th_housekeeper;
+    pthread_create( &th_central_pipe, NULL, atendimentoCentral, &dados_glob );
+    pthread_create( &th_housekeeper, NULL, housekeeper, &dados_glob );
 
     //##################################################################################################################
     // LEITURA DE COMANDOS ADMIN -> CENTRAL
@@ -73,12 +78,6 @@ int main( int argc, char** argv ) {
     char comando[10];
     char buffer[TAM_MAX_STR];
     char args[TAM_MAX_STR];
-    char retstr[TAM_MAX_STR];
-    char origem[TAM_NOME_LUGAR];
-    char destino[TAM_NOME_LUGAR];
-    float peso;
-    float tarifa;
-    float distancia;
 
     // LOOP DE OPERACAO DA CENTRAL -------------------------------------------------------------------------------------
     while ( !encerra ) {
@@ -115,7 +114,7 @@ int main( int argc, char** argv ) {
         }
         //#####################################################################
         else if ( strcmp( comando, "pedido" ) == 0 ) {
-            criaPedido( &dados_glob, args, 9999 );
+            registaPedido( &dados_glob, args );
         }
         //#########################################################################################################
         else {
@@ -132,19 +131,20 @@ int main( int argc, char** argv ) {
     return 0;
 }
 
-void configCentral( DadosCentral* dados_glob, int argc, char** argv ) {
+
+void configsProgCentral( DadosCentral* dados_glob, int argc, char** argv ) {
     //##################################################################################################################
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
-    dados_glob->prazoaceita = PRAZOACEITA;
-    dados_glob->maxestafetas = MAXESTAFETAS > TAM_ARRAY_ESTAFETAS ? TAM_ARRAY_ESTAFETAS : MAXESTAFETAS;
+    dados_glob->prazo_aceitacao_pedido = PRAZOACEITA;
+    dados_glob->max_estafetas = MAXESTAFETAS > TAM_ARRAY_ESTAFETAS ? TAM_ARRAY_ESTAFETAS : MAXESTAFETAS;
     int flag_argv_prazoaceita = 0;
     int flag_argv_maxestafetas = 0;
 
     for ( int i = 1; i < argc; i += 2 ) {
         if ( strcmp( argv[i], "-p" ) == 0 ) {
             if ( argv[i + 1] != NULL && atoi( argv[i + 1] ) > 0 ) {
-                dados_glob.prazoaceita = atoi( argv[i + 1] );
+                dados_glob->prazo_aceitacao_pedido = atoi( argv[i + 1] );
                 flag_argv_prazoaceita = 1;
             }
             else {
@@ -154,7 +154,7 @@ void configCentral( DadosCentral* dados_glob, int argc, char** argv ) {
         }
         else if ( strcmp( argv[i], "-m" ) == 0 ) {
             if ( argv[i + 1] != NULL && atoi( argv[i + 1] ) > 0 && atoi( argv[i + 1] ) <= TAM_ARRAY_ESTAFETAS ) {
-                dados_glob->maxestafetas = atoi( argv[i + 1] );
+                dados_glob->max_estafetas = atoi( argv[i + 1] );
                 flag_argv_maxestafetas = 1;
             }
             else {
@@ -175,7 +175,7 @@ void configCentral( DadosCentral* dados_glob, int argc, char** argv ) {
     if ( !flag_argv_prazoaceita ) {
         char* va_prazoaceita = getenv( "PRAZOACEITA" );
         if ( va_prazoaceita != NULL && atoi( va_prazoaceita ) > 0 ) {
-            dados_glob->prazoaceita = atoi( va_prazoaceita );
+            dados_glob->prazo_aceitacao_pedido = atoi( va_prazoaceita );
         }
         else {
             fprintf( stderr, "[AVISO] Falha na leitura de variavel de ambiente PRAZOACEITA. Atribuido valor por omissao.\n" );
@@ -185,8 +185,8 @@ void configCentral( DadosCentral* dados_glob, int argc, char** argv ) {
     //VAR AMB MAXESTAFETAS
     if ( !flag_argv_maxestafetas ) {
         char* va_maxestafetas = getenv( "MAXESTAFETAS" );
-        if ( va_maxestafetas != NULL && atoi( va_maxestafetas ) > 0 && atoi( va_maxestafetas ) <= 30 ) {
-            dados_glob->maxestafetas = atoi( va_maxestafetas );
+        if ( va_maxestafetas != NULL && atoi( va_maxestafetas ) > 0 && atoi( va_maxestafetas ) <= TAM_ARRAY_ESTAFETAS ) {
+            dados_glob->max_estafetas = atoi( va_maxestafetas );
         }
         else {
             fprintf( stderr, "[AVISO] Erro na leitura de variavel de ambiente MAXESTAFETAS. Atribuido valor por omissao.\n" );
@@ -199,14 +199,14 @@ void printStats( DadosCentral* dados_glob ) {
     fprintf( stdout, "\n+--------------+----------+\n" );
     fprintf( stdout, "|   PEDIDOS    |  TOTAIS  |\n" );
     fprintf( stdout, "+--------------+----------+\n" );
-    fprintf( stdout, "|  RECEBIDOS   |   %3d    |\n", dados_glob->stats_pedidos.recebidos );
-    fprintf( stdout, "|  ATRIBUIDOS  |   %3d    |\n", dados_glob->stats_pedidos.atribuidos );
-    fprintf( stdout, "|  CONCLUIDOS  |   %3d    |\n", dados_glob->stats_pedidos.concluidos );
-    fprintf( stdout, "|  EXPIRADOS   |   %3d    |\n", dados_glob->stats_pedidos.expirados );
-    fprintf( stdout, "|  PERDIDOS    |   %3d    |\n", dados_glob->stats_pedidos.perdidos );
+    fprintf( stdout, "|  RECEBIDOS   |   %3d    |\n", dados_glob->info_pedidos.recebidos );
+    fprintf( stdout, "|  ATRIBUIDOS  |   %3d    |\n", dados_glob->info_pedidos.atribuidos );
+    fprintf( stdout, "|  CONCLUIDOS  |   %3d    |\n", dados_glob->info_pedidos.concluidos );
+    fprintf( stdout, "|  EXPIRADOS   |   %3d    |\n", dados_glob->info_pedidos.expirados );
+    fprintf( stdout, "|  PERDIDOS    |   %3d    |\n", dados_glob->info_pedidos.perdidos );
     fprintf( stdout, "+--------------+----------+\n\n" );
 
     fprintf( stdout, "+-------------------------+----------+\n" );
-    fprintf( stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", dados_glob->stats_pedidos.valor_total_entregas );
+    fprintf( stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", dados_glob->info_pedidos.valor_total_entregas );
     fprintf( stdout, "+-------------------------+----------+\n" );
 }

@@ -6,7 +6,7 @@
 
 void *housekeeper(void *param) {
 
-    DadosCentral *dados = param;
+    DadosCentral *dados_glob = param;
 
     // Implementacao
 
