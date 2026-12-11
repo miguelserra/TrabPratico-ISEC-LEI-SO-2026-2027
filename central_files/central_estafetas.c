@@ -43,13 +43,6 @@ void* atendeEstafeta( void* param ) {
 
     // ABRE OS NAMED PIPES DO ESTAFETA #############################################################################
 
-    //lê onde estafeta escrreve
-    int fd_estafeta2central = open( pipe_estafeta_escreve, O_RDONLY );
-    if ( fd_estafeta2central == -1 ) {
-        perror( "[FALHA NO PROGRAMA] Erro na abertura do Named Pipe ESTAFETA-->CENTRAL para leitura\n" );
-        pthread_exit( NULL );
-    }
-
     //escreve onde estafeta lê
     int fd_central2estafeta = open( pipe_estafeta_le,O_WRONLY );
     if ( fd_central2estafeta == -1 ) {
@@ -69,6 +62,12 @@ void* atendeEstafeta( void* param ) {
         pthread_exit( NULL );
     }
 
+    //lê onde estafeta escrreve
+    int fd_estafeta2central = open( pipe_estafeta_escreve, O_RDONLY );
+    if ( fd_estafeta2central == -1 ) {
+        perror( "[FALHA NO PROGRAMA] Erro na abertura do Named Pipe ESTAFETA-->CENTRAL para leitura\n" );
+        pthread_exit( NULL );
+    }
 
     // INFORMA O ESTAFETA DOS PEDIDOS POR ATRIBUIR
     for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {

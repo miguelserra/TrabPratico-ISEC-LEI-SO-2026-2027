@@ -216,7 +216,7 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
             recusaRegistoEstafeta( pmsg, REG_USERNAME_DUP );
             return REG_USERNAME_DUP;
         }
-    }l
+    }
     //------> se lugar_estafeta_vago=-1 se mantiver a -1 após loop -> nao ha vagas
     // VERIFICA SE PODE ACEITAR ESTAFETAS
     if ( idx_estafeta_vago < 0 ) {
