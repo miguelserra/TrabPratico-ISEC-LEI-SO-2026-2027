@@ -9,7 +9,7 @@
 
 int iniciaTarifador(DadosCentral *pdados);
 
-int calculaTarifa(DadosCentral *pdados, char *args, float *pdistancia, float *ptarifa);
+int calculaTarifa(DadosCentral *pdados, char *args, float *pdistancia, float *ptarifa, int debug_mode);
 
 void encerraTarifador(DadosCentral *dados_glob);
 

@@ -9,8 +9,7 @@
 
 #include "central.h"
 #include "central_atendimento.h"
-#include "central_rh.h"
-#include "central_pipe_estafeta.h"
+#include "central_manutencao.h"
 #include "central_tarifador.h"
 #include "../estruturas.h"
 
@@ -24,7 +23,7 @@ void sair( int s, siginfo_t* i, void* v ) {
 
 int main( int argc, char** argv ) {
     // DADOS ################################
-    DadosCentral dados_glob = {0};
+    DadosCentral dados = {0};
 
     //##################################################################################################################
     // IMPRIME DE IMEDIATTO NA CONSOLA #################################################################################
@@ -43,18 +42,18 @@ int main( int argc, char** argv ) {
 
     //##################################################################################################################
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
-    configsProgCentral( &dados_glob, argc, argv );
+    configuracaoCentral( &dados, argc, argv );
 
     // ######################################################################################################################
     // TARIFADOR ###############################################################################################
-    if ( iniciaTarifador( &dados_glob ) == EXIT_FAILURE ) {
+    if ( iniciaTarifador( &dados ) == EXIT_FAILURE ) {
         return EXIT_FAILURE;
     }
 
     //##################################################################################################################
     // CENTRAL_PIPE
-    if ( iniciaCentralPipe( &dados_glob ) == EXIT_FAILURE ) {
-        encerraTarifador( &dados_glob );
+    if ( iniciaCentralPipe( &dados ) == EXIT_FAILURE ) {
+        encerraTarifador( &dados );
         return EXIT_FAILURE;
     }
 
@@ -62,14 +61,14 @@ int main( int argc, char** argv ) {
     //##################################################################################################################
     // INICIALIZACAO DO MUTEX GLOBAL ******************************************
     pthread_mutex_t mutex;
-    dados_glob.mutex = &mutex;
+    dados.mutex = &mutex;
 
     //##################################################################################################################
     // CRIACAO DAS THREADS *********************************************
-    pthread_t th_central_pipe;
-    pthread_t th_housekeeper;
-    pthread_create( &th_central_pipe, NULL, atendimentoCentral, &dados_glob );
-    pthread_create( &th_housekeeper, NULL, housekeeper, &dados_glob );
+    pthread_t th_atendimento_central;
+    pthread_t th_manutencao;
+    pthread_create( &th_atendimento_central, NULL, atendimentoCentral, &dados );
+    pthread_create( &th_manutencao, NULL, manutencaoCentral, &dados );
 
     //##################################################################################################################
     // LEITURA DE COMANDOS ADMIN -> CENTRAL
@@ -110,11 +109,41 @@ int main( int argc, char** argv ) {
                 fprintf( stderr, "Comando stats nao recebe argumentos.\n" );
                 continue;
             }
-            printStats( &dados_glob );
+            mostraStats( &dados );
         }
         //#####################################################################
         else if ( strcmp( comando, "pedido" ) == 0 ) {
-            registaPedido( &dados_glob, args );
+
+            int id_pedido;
+            char origem[TAM_NOME_LUGAR];
+            char destino[TAM_NOME_LUGAR];
+            float peso;
+            float tarifa;
+            float distancia;
+
+            //APENAS DEBUG
+            int total_pedidos_abertos;
+            pthread_mutex_lock( dados.mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            dados.info_pedidos.recebidos++;
+            total_pedidos_abertos = dados.info_pedidos.por_atribuir + dados.info_pedidos.atribuidos;
+            pthread_mutex_unlock( dados.mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+            // VERIFICA SE PODE ACEITAR PEDIDOS
+            if ( total_pedidos_abertos == TAM_ARRAY_PEDIDOS ) {
+                fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos\n" );
+                continue;
+            }
+
+            // LE O CORPO DA MSG PEDIDO E VALIDA ARGUMENTOS
+            if ( sscanf( args, "%4d %14s %14s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
+                fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: Formato invadido do corpo da mensagem do pedido\n" );
+                continue;
+            }
+
+            // PEDE AO TARIFADOR A DISTANCIA E A TARIFA
+            if ( calculaTarifa( &dados, args, &distancia, &tarifa, 1 ) == EXIT_FAILURE) {
+                continue;
+            }
         }
         //#########################################################################################################
         else {
@@ -125,14 +154,14 @@ int main( int argc, char** argv ) {
 
     // FUTURO ENCERRAMENTO DAS THREADS
 
-    encerraCentralPipe( &dados_glob );
-    encerraTarifador( &dados_glob );
+    encerraCentralPipe( &dados );
+    encerraTarifador( &dados );
 
     return 0;
 }
 
 
-void configsProgCentral( DadosCentral* dados_glob, int argc, char** argv ) {
+void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv ) {
     //##################################################################################################################
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
 
@@ -195,7 +224,7 @@ void configsProgCentral( DadosCentral* dados_glob, int argc, char** argv ) {
 }
 
 
-void printStats( DadosCentral* dados_glob ) {
+void mostraStats( DadosCentral* dados_glob ) {
     fprintf( stdout, "\n+--------------+----------+\n" );
     fprintf( stdout, "|   PEDIDOS    |  TOTAIS  |\n" );
     fprintf( stdout, "+--------------+----------+\n" );

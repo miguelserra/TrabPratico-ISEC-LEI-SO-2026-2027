@@ -15,5 +15,6 @@ void avisaFalhaCentralPipe( int res );
 
 int registaPedido( DadosCentral* pdados, MsgPedido* pmsg );
 int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg );
+void recusaRegistoEstafeta( MsgEstafRegisto* pmsg );
 
 #endif //CENTRAL_ATENDIMENTO_H

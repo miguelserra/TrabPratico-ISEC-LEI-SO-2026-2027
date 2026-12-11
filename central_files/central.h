@@ -8,7 +8,16 @@
 #include <pthread.h>
 #include "../estruturas.h"
 
-typedef struct{
+struct DadosCentral;
+
+typedef struct {
+    struct DadosCentral* pdados;
+    int idx_array_estafetas;
+    int aceite;
+} DadosThreadEstafeta;
+
+
+typedef struct DadosCentral{
 
     // VARS DE INFORMACAO ################################
     Pedido pedidos[TAM_ARRAY_PEDIDOS];
@@ -17,6 +26,7 @@ typedef struct{
 
     // VARS DE CONFIGS
     int prazo_aceitacao_pedido;
+    int max_estafetas;
 
     // VARDS CONTROLO
     int encerra;
@@ -32,9 +42,15 @@ typedef struct{
     // MUTEXES
     pthread_mutex_t* mutex;
 
+    // THREADS DOS ESTAFETAS
+    pthread_t th_estafetas[TAM_ARRAY_ESTAFETAS];
+    DadosThreadEstafeta td_estafetas[TAM_ARRAY_ESTAFETAS];
+
 } DadosCentral;
 
-void printStats( DadosCentral* dados_glob );
-void configsProgCentral( DadosCentral* dados_glob, int argc, char** argv );
+
+
+void mostraStats( DadosCentral* dados_glob );
+void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv );
 
 #endif //CENTRAL_H

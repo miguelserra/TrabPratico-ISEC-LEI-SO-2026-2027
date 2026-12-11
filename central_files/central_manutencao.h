@@ -7,6 +7,6 @@
 
 #include "central.h"
 
-void *housekeeper(void *param);
+void *manutencaoCentral(void *param);
 
 #endif //CENTRAL_HOUSEKEEPER_H

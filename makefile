@@ -18,8 +18,8 @@ run_estafeta: estafeta
 
 
 
-central: central.o central_atendimento.o central_comunicacao.o central_rh.o \
-         central_pipe_estafeta.o central_pipe.o central_tarifador.o commonfuncs.o
+central: central.o central_atendimento.o central_estafetas.o central_manutencao \
+         central_estafetas.o central_tarifador.o commonfuncs.o
 	$(CC) $(CFLAGS) central.o central_atendimento.o central_rh.o \
 	central_pipe_estafeta.o central_pipe.o central_tarifador.o commonfuncs.o -o central
 
@@ -29,14 +29,11 @@ central.o: central_files/central.c central_files/central.h estruturas.h
 central_atendimento.o: central_files/central_atendimento.c central_files/central_atendimento.h central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central_atendimento.c
 
-central_rh.o: central_files/central_rh.c central_files/central_rh.h central_files/central.h estruturas.h
-	$(CC) $(CFLAGS) -c central_files/central_rh.c
+central_manutencao.o: central_files/central_manutencao.c central_files/central_manutencao.h central_files/central.h estruturas.h
+	$(CC) $(CFLAGS) -c central_files/central_manutencao.c
 
-central_pipe_estafeta.o: central_files/central_pipe_estafeta.c central_files/central_pipe_estafeta.h central_files/central.h estruturas.h commonfuncs.h
-	$(CC) $(CFLAGS) -c central_files/central_pipe_estafeta.c
-
-central_pipe.o: central_files/central_pipe.c central_files/central_pipe.h central_files/central.h estruturas.h commonfuncs.h
-	$(CC) $(CFLAGS) -c central_files/central_pipe.c
+central_estafetas.o: central_files/central_estafetas.c central_files/central_estafetas.h central_files/central.h estruturas.h commonfuncs.h
+	$(CC) $(CFLAGS) -c central_files/central_estafetas.c
 
 central_tarifador.o: central_files/central_tarifador.c central_files/central_tarifador.h central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central_tarifador.c

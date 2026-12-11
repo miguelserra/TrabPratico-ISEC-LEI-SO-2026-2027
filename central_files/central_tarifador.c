@@ -11,7 +11,7 @@
 
 #include "central_tarifador.h"
 
-int calculaTarifa( DadosCentral* pdados, char* args, float* pdistancia, float* ptarifa ) {
+int calculaTarifa( DadosCentral* pdados, char* args, float* pdistancia, float* ptarifa, int debug_mode ) {
     //
     int nbytes;
     char buffer[TAM_MAX_STR];
@@ -34,7 +34,6 @@ int calculaTarifa( DadosCentral* pdados, char* args, float* pdistancia, float* p
     // LE REPOSTA DO TARIFADOR
     buffer[0] = '\0';
     while ( 1 ) {
-
         pthread_mutex_lock( pdados->mutex );
         nbytes = read( pdados->fd_rececao_tarifador, retstr, sizeof(retstr) - 1 );
         pthread_mutex_unlock( pdados->mutex );
@@ -48,6 +47,7 @@ int calculaTarifa( DadosCentral* pdados, char* args, float* pdistancia, float* p
         strncat( buffer, retstr, nbytes );
 
         if ( retstr[nbytes - 1] == '\n' ) {
+            if ( debug_mode ) { fprintf( stdout, "* tarifador respondeu: %s", buffer ); }
             break;
         }
     }

@@ -13,11 +13,11 @@
 #include "estruturas.h"
 
 /*
-#define CONCLUIDO 0
-#define EXPIRADO 1
-#define PERDIDO 2
-#define POR_ATRIBUIR 3
-#define EM_CURSO 4
+#define PDD_CONCLUIDO 0
+#define PDD_EXPIRADO 1
+#define PDD_PERDIDO 2
+#define PDD_POR_ATRIBUIR 3
+#define PDD_EM_CURSO 4
 */
 const char* arr_estados_pedido[] = {"concluido", "expirado", "perdido", "por atribuir", "em curso"};
 

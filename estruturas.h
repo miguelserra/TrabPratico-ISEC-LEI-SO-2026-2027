@@ -9,7 +9,7 @@
 #define TAM_TIPO 12
 #define TAM_CORPO 50
 #define TAM_CMD 10
-#define TAM_FIFO 24
+#define TAM_NOME_FIFO 24
 
 #define INTMIN 2
 #define INTMAX 10
@@ -21,7 +21,8 @@
 #define BINDIR "./"
 
 #define CENTRAL_PIPE "./fifo_central"
-#define ESTAFETA_PIPE_TEMPLATE "./fifo_estafeta%d_%s"
+#define ESTAF_PIPE_INP_TEMPL "./fifo_estafeta%d_INP"
+#define ESTAF_PIPE_OUT_TEMPL "./fifo_estafeta%d_OUT"
 
 #define TMSG_PEDIDO "RegPedido"
 #define TMSG_ANUNCIO "AnuncioPed"
@@ -40,17 +41,22 @@
 #define TMSG_EST_GANHOS "EstafGanhos"
 
 //CODIFICACAO ESTADOS DOS PEDIDOS
-#define CONCLUIDO 0
-#define EXPIRADO 1
-#define PERDIDO 2
-#define POR_ATRIBUIR 3
-#define EM_CURSO 4
+#define PDD_CONCLUIDO 0
+#define PDD_EXPIRADO 1
+#define PDD_PERDIDO 2
+#define PDD_POR_ATRIBUIR 3
+#define PDD_EM_CURSO 4
 
 //CODIFICACAO ESTADOS DOS ESTAFETAS
-#define LUGARVAGO 0
-#define LIVRE 1
-#define OCUPADO 2
-#define CALOIRO 3
+#define EST_LUGAR_VAGO 0
+#define EST_LIVRE 1
+#define EST_OCUPADO 2
+#define EST_SAIU 3
+
+//CODIFICACAO DO REGISTO ESTAFETAS
+#define REG_ACEITE 0
+#define REG_USERNAME_DUP 1
+#define REG_SEM_VAGAS 2
 
 //STRUCTS DE "OBJETOS"
 typedef struct{
@@ -60,7 +66,7 @@ typedef struct{
     char destino[TAM_NOME_LUGAR];
     float peso;
     float distancia;
-    int t_expira; //= prazo aceitaçao quando criado = tempo sistema + prazo
+    int t_expiracao; //= prazo aceitaçao quando criado = tempo sistema + prazo
     int estado; //ver codificacao estado pedidos
 } Pedido;
 
@@ -68,7 +74,8 @@ typedef struct{
     char username[TAM_USERNAME];
     int id_estafeta;
     int estado; // ver codificacao estados estafeta
-    char nome_pipe[TAM_FIFO];
+    char pipe_le[TAM_NOME_FIFO];
+    char pipe_escreve[TAM_NOME_FIFO];
     Pedido* ppedido_atribuido;
 } Estafeta;
 
@@ -81,6 +88,7 @@ typedef struct{
     int perdidos;
     float valor_total_entregas;
 } InfoPedidos;
+
 
 //STRUCTS DE MENSAGENS
 typedef struct{
@@ -160,12 +168,8 @@ typedef struct{
     char tipo[TAM_TIPO];
     char username[TAM_USERNAME];
     Pedido pedido;
-} MsgAnuncio;
+} MsgAnuncioPedido;
 
-typedef struct{
-    char tipo[TAM_TIPO];
-    int id_pedido;
-} MsgPedidoExpirado;
 
 
 #endif //ESTRUTURAS_H
