@@ -24,7 +24,7 @@ void* atendeEstafeta( void* param ) {
     char pipe_estafeta_le[TAM_NOME_FIFO];
     char username[TAM_USERNAME];
     int id_estafeta;
-    int estado_pedido = PDD_EXPIRADO;
+    int estado_pedido = -1;
     int res;
 
 
@@ -144,9 +144,17 @@ void* atendeEstafeta( void* param ) {
                 for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {
                     if ( pdados->pedidos[i].id == msg_estaf_aceita.id_pedido ) {
                         estado_pedido = pdados->pedidos[i].estado;
-                        if ( estado_pedido == PDD_POR_ATRIBUIR ) {
-                            estafeta->ppedido_atribuido = &pdados->pedidos[i];
+                        if ( estado_pedido == PDD_POR_ATRIBUIR
+                            && estafeta->estado == EST_LIVRE
+                            && pdados->pedidos[i].t_expiracao > time( NULL ) )
+                        {
                             pedido_foi_atribuido = 1;
+                            estafeta->ppedido_atribuido = &pdados->pedidos[i];
+                            estafeta->estado = EST_OCUPADO;
+                            pdados->pedidos[i].estado = PDD_EM_CURSO;
+                            estado_pedido = PDD_EM_CURSO;
+                            pdados->info_pedidos.por_atribuir--;
+                            pdados->info_pedidos.atribuidos++;
                         }
                         break;
                     }
@@ -163,7 +171,6 @@ void* atendeEstafeta( void* param ) {
             if ( write( fd_estafeta2central, &msg_atribuicao_pedido, sizeof(msg_atribuicao_pedido) ) == -1 ) {
                 fprintf( stderr, "[FALHA ENVIO MSG ESTAFETA %d] ESTAFETA nao recebeu a notificacao de ATRIBUICAO do PEDIDO\n", id_estafeta );
             }
-
         }
         // --------------------------------------------------------------------------------------------------------
         // RECEBE MSG DE CONCLUSAO DE ENTREGA

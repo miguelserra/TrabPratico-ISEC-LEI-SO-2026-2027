@@ -213,16 +213,16 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
         else if ( strcmp( pdados->estafetas[i].username, pmsg->username ) == 0 ) {
             pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
             fprintf( stderr, "[ATENDIMENTO CENTRAL] REGISTO RECUSADO: USERNAME escolhido ja existe\n" );
+            recusaRegistoEstafeta( pmsg, REG_USERNAME_DUP );
             return REG_USERNAME_DUP;
         }
-    }
-
+    }l
     //------> se lugar_estafeta_vago=-1 se mantiver a -1 após loop -> nao ha vagas
     // VERIFICA SE PODE ACEITAR ESTAFETAS
     if ( idx_estafeta_vago < 0 ) {
         pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
         fprintf( stderr, "[ATENDIMENTO CENTRAL] REGISTO RECUSADO: sem vagas para novos ESTAFETAS\n" );
-        recusaRegistoEstafeta( pmsg );
+        recusaRegistoEstafeta( pmsg, REG_SEM_VAGAS );
         return REG_SEM_VAGAS;
     }
 
@@ -260,7 +260,7 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
 }
 
 
-void recusaRegistoEstafeta( MsgEstafRegisto* pmsg ) {
+void recusaRegistoEstafeta( MsgEstafRegisto* pmsg, int motivo_recusa ) {
 
     char nome_pipe[TAM_MAX_STR];
 
@@ -275,7 +275,7 @@ void recusaRegistoEstafeta( MsgEstafRegisto* pmsg ) {
     MsgConfirmaRegisto msg_recusa_registo = {0};
     strcpy( msg_recusa_registo.tipo, TMSG_CEN_REG );
     strcpy( msg_recusa_registo.username, pmsg->username );
-    msg_recusa_registo.aceite = 0;
+    msg_recusa_registo.aceite = motivo_recusa;
 
     if ( write( fd, &msg_recusa_registo, sizeof(msg_recusa_registo) ) != sizeof(msg_recusa_registo) ) {
         fprintf( stderr, "[ATENDIMENTO CENTRAL] Erro no envio da recusa de registo\n" );
