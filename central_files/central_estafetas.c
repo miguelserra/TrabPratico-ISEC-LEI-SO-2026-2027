@@ -48,6 +48,11 @@ void* atendeEstafeta( void* pvoid_dados ) {
     int fd_estafeta_le = open( pipe_estafeta_le,O_WRONLY );
     if ( fd_estafeta_le == -1 ) {
         perror( "[FALHA NO PROGRAMA] Erro na abertura do Named Pipe CENTRAL-->ESTAFETA para escrita\n" );
+
+        pthread_mutex_lock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+        estafeta->estado = EST_SAIU;
+        pthread_mutex_unlock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
         pthread_exit( NULL );
     }
 
@@ -60,6 +65,13 @@ void* atendeEstafeta( void* pvoid_dados ) {
     nbytes = write( fd_estafeta_le, &msg_aceitacao_registo, sizeof( MsgConfirmaRegisto ) );
     if ( nbytes <= 0 ) {
         fprintf( stderr, "[FALHA COMUNICACAO COM ESTAFETA] Falha na rececao de pedido de registo do ESTAFETA ID: %d\n", id_estafeta );
+
+        close( fd_estafeta_le );
+
+        pthread_mutex_lock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+        estafeta->estado = EST_SAIU;
+        pthread_mutex_unlock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
         pthread_exit( NULL );
     }
 
@@ -67,6 +79,13 @@ void* atendeEstafeta( void* pvoid_dados ) {
     int fd_estafeta_escreve = open( pipe_estafeta_escreve, O_RDONLY );
     if ( fd_estafeta_escreve == -1 ) {
         perror( "[FALHA NO PROGRAMA] Erro na abertura do Named Pipe ESTAFETA-->CENTRAL para leitura\n" );
+
+        close( fd_estafeta_le );
+
+        pthread_mutex_lock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+        estafeta->estado = EST_SAIU;
+        pthread_mutex_unlock( pdados->mutex ); //&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&
+
         pthread_exit( NULL );
     }
 
@@ -92,6 +111,15 @@ void* atendeEstafeta( void* pvoid_dados ) {
             nbytes = write( fd_estafeta_le, &msg_anuncio, sizeof( MsgAnuncioPedido ) );
             if ( nbytes <= 0 ) {
                 fprintf( stderr, "[FALHA COMUNICACAO COM ESTAFETA] Falha no anuncio do pedido ID: %d\n", pedido.id );
+
+                pthread_mutex_lock( pdados->mutex );
+                estafeta->fd_estafeta_le = -1;
+                estafeta->estado = EST_SAIU;
+                pthread_mutex_unlock( pdados->mutex );
+
+                close( fd_estafeta_le );
+                close( fd_estafeta_escreve );
+
                 pthread_exit( NULL );
             }
         }
@@ -100,7 +128,6 @@ void* atendeEstafeta( void* pvoid_dados ) {
 
     // LOOP ATENDIMENTO ESTAFETA
     while ( 1 ) {
-
         //--------------------------------------------------------------------------------------------------------
         // leitura do tipo de mensagem que esta no pipe
         char tipo_msg[TAM_TIPO];
@@ -280,6 +307,7 @@ void* atendeEstafeta( void* pvoid_dados ) {
     if ( estafeta->ppedido_atribuido != NULL ) {
         if ( estaf_sai_ordeiramente ) {
             estafeta->ppedido_atribuido->estado = PDD_POR_ATRIBUIR;
+            estafeta->ppedido_atribuido->t_expiracao = time( NULL ) + pdados->prazo_aceitacao_pedido;
             pdados->info_pedidos.por_atribuir++;
         }
         else {

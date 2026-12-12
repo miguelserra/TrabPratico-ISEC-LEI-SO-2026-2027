@@ -156,7 +156,8 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     }
 
     // PEDE AO TARIFADOR A DISTANCIA E A TARIFA
-    if ( calculaTarifa( pdados, pmsg->corpo, &distancia, &tarifa, 0 ) == EXIT_FAILURE ) {
+    sprintf( buffer, "%s %s %f", origem, destino, peso );
+    if ( calculaTarifa( pdados, buffer, &distancia, &tarifa, 0 ) == EXIT_FAILURE ) {
         return 1;
     }
 
@@ -289,7 +290,6 @@ void recusaRegistoEstafeta( MsgEstafRegisto* pmsg, int motivo_recusa ) {
         fprintf( stderr, "[ATENDIMENTO CENTRAL] Erro no envio da recusa de registo\n" );
     }
 
-    close( fd );
 }
 
 void anunciaPedido( DadosCentral* pdados, Pedido* pedido ) {

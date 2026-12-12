@@ -174,6 +174,20 @@ int main( int argc, char** argv ) {
         // FIM DE LOOP DE OPERACAO DA CENTRAL --------------------------------------------------------------------------
     }
 
+
+    // ORDENA ENCERRAMENTO DAS THREADS
+    pthread_mutex_lock( dados.mutex );
+    dados.encerra = 1;
+    pthread_mutex_unlock( dados.mutex );
+
+    // ACORDA THREAD ATENDIMENTO CENTRAL
+    char tipo_msg[TAM_TIPO] = TMSG_CEN_ACORDA;
+
+    if ( write( dados.fd_central_pipe, tipo_msg, TAM_TIPO ) != TAM_TIPO ) {
+        fprintf( stderr, "[ATENDIMENTO CENTRAL] Falha a acordar atendimento central\n" );
+    }
+
+
     // ESPERAR PELAS THREADS
     pthread_join( th_atendimento_central, NULL );
     pthread_join( th_manutencao, NULL );

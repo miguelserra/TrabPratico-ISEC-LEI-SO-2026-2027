@@ -9,7 +9,7 @@
 #define TAM_TIPO 12
 #define TAM_CORPO 50
 #define TAM_CMD 10
-#define TAM_NOME_FIFO 24
+#define TAM_NOME_FIFO 50
 
 #define INTMIN 2
 #define INTMAX 10
@@ -24,10 +24,10 @@
 #define ESTAF_PIPE_INP_TEMPL "./fifo_estafeta%d_INP"
 #define ESTAF_PIPE_OUT_TEMPL "./fifo_estafeta%d_OUT"
 
-#define TMSG_PEDIDO "RegPedido"
+#define TMSG_PEDIDO "pedido"
 #define TMSG_ANUNCIO "AnuncioPed"
 
-#define TMSG_CEN_REG "RegEst"
+#define TMSG_CEN_REG "RegistoEst"
 #define TMSG_CEN_ATRIBUI "AtribPedido"
 #define TMSG_CEN_ESTADO "EstadoEst"
 #define TMSG_CEN_GANHOS "GanhosEst"
