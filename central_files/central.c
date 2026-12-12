@@ -153,7 +153,9 @@ int main( int argc, char** argv ) {
             strcpy( msg_pedido.tipo, TMSG_PEDIDO );
             strcpy( msg_pedido.corpo, args );
 
-            registaPedido( &dados, &msg_pedido );
+            if ( write( dados.fd_central_pipe, &msg_pedido, sizeof(msg_pedido) ) != sizeof(msg_pedido) ) {
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Falha no envio do pedido\n" );
+            }
         }
         //##################################################################################################################
         // CMD ESTAFETAS)
