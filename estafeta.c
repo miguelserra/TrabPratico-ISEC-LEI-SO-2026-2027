@@ -24,8 +24,6 @@ int main( int argc, char** argv ) {
     setbuf( stdout, NULL );
 
     // VARIAVEIS #######################################################################################################
-    int valor_da_entrega = 0;
-    int ganhos = 0;
     int pid = getpid();
     int nbytes;
     char nome[TAM_USERNAME];

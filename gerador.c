@@ -15,15 +15,15 @@
 
 char restaurantes[][TAM_NOME_LUGAR] = {
     "mc_ronaldos",
-    "marisqueira_estugarda",
-    "ze_manel_das_tibias",
-    "cervejaria_pratica"
+    "marisq_berlin",
+    "ze_manel_tibias",
+    "cervej_pratica"
 };
 
 char clientes[][TAM_NOME_LUGAR] = {
     "r_lutchadores",
-    "capela_s_rose",
-    "humberto_gross",
+    "iglesia_s_rose",
+    "humberto_grosso",
     "av_meses_silva"
 };
 
@@ -47,18 +47,16 @@ int gera_id( int id_gerador ) {
 
 int main( int argc, char** argv ) {
     setbuf( stdout, NULL );
-    time_t ts_prox_pedido;
-
 
     if ( argc != 2 ) {
-        fprintf( stderr, "[FALHA GERADOR PEDIDOS] Argumentos invalidos: uso 'gerador <n>, onde n > 0'\n" );
+        fprintf( stderr, "[FALHA GERADOR PEDIDOS] Argumentos invalidos: uso 'gerador <n>' com n > 0\n" );
         return EXIT_FAILURE;
     }
 
     int id_gerador = atoi( argv[1] );
 
     if ( id_gerador < 1 ) {
-        fprintf( stderr, "[FALHA GERADOR PEDIDOS] Argumentos invalidos: uso 'gerador <n>, onde n > 0'\n" );
+        fprintf( stderr, "[FALHA GERADOR PEDIDOS] Argumentos invalidos: uso 'gerador <n>' com n > 0\n" );
         return EXIT_FAILURE;
     }
 
@@ -108,7 +106,7 @@ int main( int argc, char** argv ) {
     int fd_central = open( nome_pipe_central, O_WRONLY | O_NONBLOCK );
 
     if ( fd_central == -1 ) {
-        perror( "[FALHA GERADOR PEDIDOS] Erro na abertura do CENTRAL_PIPE" );
+        perror( "[FALHA GERADOR PEDIDOS] Central nao esta a correr " );
         return EXIT_FAILURE;
     }
 

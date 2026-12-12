@@ -50,10 +50,10 @@ estafeta.o: estafeta.c estruturas.h commonfuncs.h
 
 
 gerador: gerador.o
-	$(CC) $(CFLAGS) estafeta.o commonfuncs.o -o estafeta
+	$(CC) $(CFLAGS) gerador.o -o gerador
 
 gerador.o: gerador.c estruturas.h
-	$(CC) $(CFLAGS) -c estafeta.c
+	$(CC) $(CFLAGS) -c gerador.c
 
 
 

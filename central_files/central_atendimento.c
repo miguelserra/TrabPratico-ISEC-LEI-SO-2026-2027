@@ -17,13 +17,22 @@
 
 
 int iniciaCentralPipe( DadosCentral* pdados ) {
+    // LE VAR AMBIENTE CENTRAL_PIPE
+    char* nome_pipe_central = getenv( "CENTRAL_PIPE" );
+
+    if ( nome_pipe_central == NULL || strlen( nome_pipe_central ) == 0 ) {
+        fprintf( stderr, "[FALHA NO PROGRAMA] Variavel CENTRAL_PIPE nao definida\n" );
+        return EXIT_FAILURE;
+    }
+
+
     //VERIFICA EXISTENCIA DE NAMED PIPE CENTRAL_PIPE -> INDICIA UMA CENTRAL EM FUNCIONAMENTO
-    if ( access( CENTRAL_PIPE, F_OK ) == 0 ) {
+    if ( access( nome_pipe_central, F_OK ) == 0 ) {
         fprintf( stderr, "[FALHA NO PROGRAMA] Uma CENTRAL ja se encontra em execucao. A terminar...\n" );
         exit( EXIT_FAILURE );
     }
 
-    if ( mkfifo( CENTRAL_PIPE, 0666 ) == -1 ) {
+    if ( mkfifo( nome_pipe_central, 0666 ) == -1 ) {
         if ( errno == EEXIST ) {
             fprintf( stderr, "[FALHA NO PROGRAMA] Uma CENTRAL ja se encontra em execucao. A terminar...\n" );
         }
@@ -33,10 +42,10 @@ int iniciaCentralPipe( DadosCentral* pdados ) {
         exit( EXIT_FAILURE );
     }
 
-    int fd = open( CENTRAL_PIPE, O_RDWR );
+    int fd = open( nome_pipe_central, O_RDWR );
     if ( fd == -1 ) {
         perror( "[FALHA NO PROGRAMA] Erro na abertura para leitura do Named Pipe CENTRAL_PIPE\n" );
-        unlink( CENTRAL_PIPE );
+        unlink( nome_pipe_central );
         exit( EXIT_FAILURE );
     }
 
@@ -48,8 +57,9 @@ int iniciaCentralPipe( DadosCentral* pdados ) {
 //##########################################################################################################################
 
 void encerraCentralPipe( DadosCentral* pdados ) {
+    char* nome_pipe_central = getenv( "CENTRAL_PIPE" );
     close( pdados->fd_central_pipe );
-    unlink( CENTRAL_PIPE );
+    if ( nome_pipe_central != NULL ) { unlink( nome_pipe_central ); }
 }
 
 //##########################################################################################################################
@@ -150,7 +160,7 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     }
 
     // LE O CORPO DA MSG PEDIDO E VALIDA ARGUMENTOS
-    if ( sscanf( pmsg->corpo, "%4d %14s %14s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
+    if ( sscanf( pmsg->corpo, "%4d %15s %15s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
         fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: Formato invadido do corpo da mensagem do pedido\n" );
         return 1;
     }
@@ -290,18 +300,18 @@ void recusaRegistoEstafeta( MsgEstafRegisto* pmsg, int motivo_recusa ) {
         fprintf( stderr, "[ATENDIMENTO CENTRAL] Erro no envio da recusa de registo\n" );
     }
 
+    close( fd );
 }
 
 void anunciaPedido( DadosCentral* pdados, Pedido* pedido ) {
     for ( int i = 0; i < TAM_ARRAY_ESTAFETAS; ++i ) {
-
         int fd = -1;
         MsgAnuncioPedido msg_anuncio = {0};
 
         pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
-        if ( pdados->estafetas[i].estado == EST_LIVRE  && pdados->estafetas[i].fd_estafeta_le != -1 ) {
-            fd =  pdados->estafetas[i].fd_estafeta_le ;
+        if ( pdados->estafetas[i].estado == EST_LIVRE && pdados->estafetas[i].fd_estafeta_le != -1 ) {
+            fd = pdados->estafetas[i].fd_estafeta_le;
             strcpy( msg_anuncio.tipo, TMSG_ANUNCIO );
             strcpy( msg_anuncio.username, pdados->estafetas[i].username );
             msg_anuncio.pedido = *pedido;
@@ -315,8 +325,6 @@ void anunciaPedido( DadosCentral* pdados, Pedido* pedido ) {
             if ( write( fd, &msg_anuncio, tam_msg ) != tam_msg ) {
                 fprintf( stderr, "[FALHA COMUNICACAO COM ESTAFETA] Falha no anuncio do pedido ID: %d\n", msg_anuncio.pedido.id );
             }
-
-            close( fd );
         }
     }
 }
