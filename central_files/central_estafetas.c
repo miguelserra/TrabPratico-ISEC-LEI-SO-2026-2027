@@ -195,7 +195,7 @@ void* atendeEstafeta( void* pvoid_dados ) {
             pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
 
-            MsgAtribuiPedido msg_atribuicao_pedido;
+            MsgAtribuiPedido msg_atribuicao_pedido = {0};
             strcpy( msg_atribuicao_pedido.tipo, TMSG_CEN_ATRIBUI );
             strcpy( msg_atribuicao_pedido.username, username );
             msg_atribuicao_pedido.id_pedido = msg_estaf_aceita.id_pedido;
@@ -244,12 +244,14 @@ void* atendeEstafeta( void* pvoid_dados ) {
                 break;
             }
             else {
-                MsgInfoEstado msg_info_estado;
+                MsgInfoEstado msg_info_estado = {0};
 
                 strcpy( msg_info_estado.tipo, TMSG_CEN_ESTADO );
                 strcpy( msg_info_estado.username, username );
                 pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                msg_info_estado.ocupado = estafeta->estado;
+
+                msg_info_estado.ocupado =   estafeta->estado == EST_OCUPADO;
+
                 if ( estafeta->ppedido_atribuido != NULL ) {
                     msg_info_estado.pedido = *estafeta->ppedido_atribuido;
                 }
@@ -300,6 +302,8 @@ void* atendeEstafeta( void* pvoid_dados ) {
     pthread_mutex_unlock( pdados->mutex );
     close( fd_estafeta_le );
     close( fd_estafeta_escreve );
+    unlink( pipe_estafeta_le );
+    unlink( pipe_estafeta_escreve );
 
     // FIM DA THREAD
     pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$

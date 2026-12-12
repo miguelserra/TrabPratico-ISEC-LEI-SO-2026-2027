@@ -101,7 +101,11 @@ int main( int argc, char** argv ) {
     char buffer[TAM_MAX_STR];
     char args[TAM_MAX_STR];
 
+
+    //##################################################################################################################
     // LOOP DE OPERACAO DA CENTRAL -------------------------------------------------------------------------------------
+    //##################################################################################################################
+
     while ( !encerra ) {
         //LEITURA DA INSTRUCAO
         sleep( 1 );
@@ -117,59 +121,82 @@ int main( int argc, char** argv ) {
         args[0] = '\0';
         sscanf( buffer, "%9s %[^\n]", comando, args );
 
-        //#########################################################################################################
+        //##################################################################################################################
+        // CMD ENCERRA
         if ( strcmp( comando, "encerra" ) == 0 ) {
             if ( strlen( args ) > 0 ) {
-                fprintf( stderr, "Comando encerra nao recebe argumentos.\n" );
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Comando encerra nao recebe argumentos.\n" );
                 continue;
             }
             encerra = 1;
             break;
         }
-        //#########################################################################################################
+        //##################################################################################################################
+        // CMD STATS
         else if ( strcmp( comando, "stats" ) == 0 ) {
             if ( strlen( args ) > 0 ) {
-                fprintf( stderr, "Comando stats nao recebe argumentos.\n" );
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Comando stats nao recebe argumentos.\n" );
                 continue;
             }
             mostraStats( &dados );
         }
-        //#####################################################################
+        //##################################################################################################################
+        // CMD PEDIDO (DEBUG)
         else if ( strcmp( comando, "pedido" ) == 0 ) {
-            int id_pedido;
-            char origem[TAM_NOME_LUGAR];
-            char destino[TAM_NOME_LUGAR];
-            float peso;
-            float tarifa;
-            float distancia;
 
-            //APENAS DEBUG
-            int total_pedidos_abertos;
-            pthread_mutex_lock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-            dados.info_pedidos.recebidos++;
-            total_pedidos_abertos = dados.info_pedidos.por_atribuir + dados.info_pedidos.atribuidos;
-            pthread_mutex_unlock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-
-            // VERIFICA SE PODE ACEITAR PEDIDOS
-            if ( total_pedidos_abertos == TAM_ARRAY_PEDIDOS ) {
-                fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos\n" );
+            MsgPedido msg_pedido = {0};
+            if ( strlen( args ) >= TAM_CORPO || strlen( args ) == 0 ) {
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Uso: 'pedido <id> <origem> <destino> <peso>'\n" );
                 continue;
             }
 
-            // LE O CORPO DA MSG PEDIDO E VALIDA ARGUMENTOS
-            if ( sscanf( args, "%4d %14s %14s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
-                fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: Formato invadido do corpo da mensagem do pedido\n" );
+            strcpy( msg_pedido.tipo, TMSG_PEDIDO );
+            strcpy( msg_pedido.corpo, args );
+
+            registaPedido( &dados, &msg_pedido );
+        }
+        //##################################################################################################################
+        // CMD ESTAFETAS)
+        else if ( strcmp( comando, "estafetas" ) == 0 ) {
+            if ( strlen( args ) > 0 ) {
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Comando 'estafetas' nao recebe argumentos.\n" );
                 continue;
             }
 
-            // PEDE AO TARIFADOR A DISTANCIA E A TARIFA
-            if ( calculaTarifa( &dados, args, &distancia, &tarifa, 1 ) == EXIT_FAILURE ) {
+            mostraEstafetas( &dados );
+        }
+        //##################################################################################################################
+        // CMD PEDIDOS
+        else if ( strcmp( comando, "pedidos" ) == 0 ) {
+            if ( strlen( args ) > 0 ) {
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Comando 'pedidos' nao recebe argumentos.\n" );
                 continue;
             }
+
+            mostraPedidos( &dados );
+        }
+        //##################################################################################################################
+        // CMD MUDA PRAZO
+        else if ( strcmp( comando, "prazo" ) == 0 ) {
+            int novo_prazo;
+            char caracter_a_mais;
+
+            if ( sscanf( args, "%d %c", &novo_prazo, &caracter_a_mais ) != 1 ||
+                novo_prazo <= 0 ) {
+                fprintf( stderr, "[FALHA COMANDO CENTRAL] Argumentos invalidos. Uso: prazo <n>, onde n > 0\n" );
+                continue;
+            }
+
+            pthread_mutex_lock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            dados.prazo_aceitacao_pedido = novo_prazo;
+            pthread_mutex_unlock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+            fprintf( stdout, "[CENTRAL] Novo prazo de aceitacao: %d segundos\n", novo_prazo );
         }
         //#########################################################################################################
+        // SE COMANDO DESCONHECIODO
         else {
-            fprintf( stderr, "Comando desconhecido..." );
+            fprintf( stderr, "[FALHA COMANDO CENTRAL] Comando desconhecido...\n" );
         }
         // FIM DE LOOP DE OPERACAO DA CENTRAL --------------------------------------------------------------------------
     }
@@ -297,17 +324,101 @@ void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv ) {
 
 
 void mostraStats( DadosCentral* dados_glob ) {
-    fprintf( stdout, "\n+--------------+----------+\n" );
-    fprintf( stdout, "|   PEDIDOS    |  TOTAIS  |\n" );
-    fprintf( stdout, "+--------------+----------+\n" );
-    fprintf( stdout, "|  RECEBIDOS   |   %3d    |\n", dados_glob->info_pedidos.recebidos );
-    fprintf( stdout, "|  ATRIBUIDOS  |   %3d    |\n", dados_glob->info_pedidos.atribuidos );
-    fprintf( stdout, "|  CONCLUIDOS  |   %3d    |\n", dados_glob->info_pedidos.concluidos );
-    fprintf( stdout, "|  EXPIRADOS   |   %3d    |\n", dados_glob->info_pedidos.expirados );
-    fprintf( stdout, "|  PERDIDOS    |   %3d    |\n", dados_glob->info_pedidos.perdidos );
-    fprintf( stdout, "+--------------+----------+\n\n" );
+    pthread_mutex_lock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
-    fprintf( stdout, "+-------------------------+----------+\n" );
-    fprintf( stdout, "| VALOR TOTAL EM ENTREGAS |  %6.2f  |\n", dados_glob->info_pedidos.valor_total_entregas );
-    fprintf( stdout, "+-------------------------+----------+\n" );
+    fprintf( stdout, "\n+----------------------+----------------------+\n" );
+    fprintf( stdout, "|       PEDIDOS        |        TOTAIS        |\n" );
+    fprintf( stdout, "+----------------------+----------------------+\n" );
+    fprintf( stdout, "| RECEBIDOS            | %20d |\n", dados_glob->info_pedidos.recebidos );
+    fprintf( stdout, "| ATRIBUIDOS           | %20d |\n", dados_glob->info_pedidos.atribuidos );
+    fprintf( stdout, "| CONCLUIDOS           | %20d |\n", dados_glob->info_pedidos.concluidos );
+    fprintf( stdout, "| EXPIRADOS            | %20d |\n", dados_glob->info_pedidos.expirados );
+    fprintf( stdout, "| PERDIDOS             | %20d |\n", dados_glob->info_pedidos.perdidos );
+    fprintf( stdout, "+----------------------+----------------------+\n\n" );
+
+    fprintf( stdout, "+----------------------+----------------------+\n" );
+    fprintf( stdout, "| VALOR TOTAL ENTREGAS | %20.2f |\n", dados_glob->info_pedidos.valor_total_entregas );
+    fprintf( stdout, "+----------------------+----------------------+\n" );
+
+    pthread_mutex_unlock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$
+}
+
+
+void mostraEstafetas( DadosCentral* dados_glob ) {
+    pthread_mutex_lock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+    for ( int i = 0; i < dados_glob->max_estafetas; ++i ) {
+        Estafeta* estafeta = &dados_glob->estafetas[i];
+
+        if ( estafeta->estado == EST_LUGAR_VAGO ||
+            estafeta->estado == EST_SAIU ||
+            estafeta->fd_estafeta_le == -1 ) {
+            continue;
+        }
+
+        fprintf( stdout, "\n+----------------------+----------------------+\n" );
+        fprintf( stdout, "|       ESTAFETA       | %-20s |\n", estafeta->username );
+        fprintf( stdout, "+----------------------+----------------------+\n" );
+
+        if ( estafeta->estado == EST_LIVRE ) {
+            fprintf( stdout, "| ESTADO               | LIVRE                |\n" );
+        }
+        else {
+            fprintf( stdout, "| ESTADO               | OCUPADO              |\n" );
+        }
+
+        fprintf( stdout, "| ENTREGAS CONCLUIDAS  | %20d |\n", estafeta->entregas_concluidas );
+        fprintf( stdout, "| GANHOS ACUMULADOS    | %20.2f |\n", estafeta->ganhos_acumulados );
+        fprintf( stdout, "+----------------------+----------------------+\n" );
+    }
+
+    pthread_mutex_unlock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$
+}
+
+
+void mostraPedidos( DadosCentral* dados_glob ) {
+    pthread_mutex_lock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+    fprintf( stdout, "\n+--------+-----------------+-----------------+--------+--------+---------------+---------+----------------------+\n" );
+    fprintf( stdout, "| ID     | ORIGEM          | DESTINO         | PESO   | TARIFA | ESTADO        | PRAZO   | ESTAFETA             |\n" );
+    fprintf( stdout, "+--------+-----------------+-----------------+--------+--------+---------------+---------+----------------------+\n" );
+
+    for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {
+        Pedido* pedido = &dados_glob->pedidos[i];
+
+        if ( pedido->estado != PDD_POR_ATRIBUIR &&
+            pedido->estado != PDD_EM_CURSO ) {
+            continue;
+        }
+
+        int tempo_restante = pedido->t_expiracao - time( NULL );
+
+        if ( pedido->estado == PDD_POR_ATRIBUIR && tempo_restante <= 0 ) {
+            continue;
+        }
+
+        // CAMPOS COMUNS (SEM QUEBRA DE LINHA)
+        fprintf( stdout, "| %6d | %-15s | %-15s | %6.2f | %6.2f |",
+                 pedido->id, pedido->origem, pedido->destino, pedido->peso, pedido->tarifa );
+
+        if ( pedido->estado == PDD_POR_ATRIBUIR ) {
+            fprintf( stdout, " POR ATRIBUIR  | %5d s | %-20s |\n", tempo_restante, "---" );
+        }
+        else {
+            char* username = "---";
+
+            for ( int j = 0; j < dados_glob->max_estafetas; ++j ) {
+                if ( dados_glob->estafetas[j].ppedido_atribuido == pedido ) {
+                    username = dados_glob->estafetas[j].username;
+                    break;
+                }
+            }
+            fprintf( stdout, " EM CURSO      |     --- | %-20s |\n", username );
+        }
+    }
+
+
+    fprintf( stdout, "+--------+-----------------+-----------------+--------+--------+---------------+---------+----------------------+\n" );
+
+    pthread_mutex_unlock( dados_glob->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$
 }

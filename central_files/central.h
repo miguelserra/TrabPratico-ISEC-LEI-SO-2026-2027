@@ -10,7 +10,7 @@
 
 struct DadosCentral;
 
-typedef struct {
+typedef struct{
     struct DadosCentral* pdados;
     int idx_array_estafetas;
     int aceite;
@@ -18,7 +18,6 @@ typedef struct {
 
 
 typedef struct DadosCentral{
-
     // VARS DE INFORMACAO ################################
     Pedido pedidos[TAM_ARRAY_PEDIDOS];
     Estafeta estafetas[TAM_ARRAY_ESTAFETAS];
@@ -45,12 +44,12 @@ typedef struct DadosCentral{
     // THREADS DOS ESTAFETAS
     pthread_t th_estafetas[TAM_ARRAY_ESTAFETAS];
     DadosThreadEstafeta td_estafetas[TAM_ARRAY_ESTAFETAS];
-
 } DadosCentral;
 
 
-
-void mostraStats( DadosCentral* dados_glob );
 void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv );
+void mostraStats( DadosCentral* dados_glob );
+void mostraEstafetas( DadosCentral* dados_glob );
+void mostraPedidos( DadosCentral* dados_glob );
 
 #endif //CENTRAL_H

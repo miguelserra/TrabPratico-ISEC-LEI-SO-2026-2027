@@ -144,23 +144,22 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     char buffer[TAM_MAX_STR];
 
     int estado;
-    int total_pedidos_abertos;
 
     //lê dados partilhados
     pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
     pdados->info_pedidos.recebidos++;
-    total_pedidos_abertos = pdados->info_pedidos.por_atribuir + pdados->info_pedidos.atribuidos;
+    int por_atribuir = pdados->info_pedidos.por_atribuir;
     pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
     // VERIFICA SE PODE ACEITAR PEDIDOS
 
-    if ( total_pedidos_abertos == TAM_ARRAY_PEDIDOS ) {
-        fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: atingido o limite maximo de pedidos ativos\n" );
+    if ( por_atribuir >= MAX_PEDIDOS_POR_ATRIBUIR ) {
+        fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: atingido o limite maximo de pedidos por atribuir\n" );
         return 1;
     }
 
     // LE O CORPO DA MSG PEDIDO E VALIDA ARGUMENTOS
-    if ( sscanf( pmsg->corpo, "%4d %15s %15s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
+    if ( sscanf( pmsg->corpo, "%d %15s %15s %f %[^\n]", &id_pedido, origem, destino, &peso, buffer ) != 4 ) {
         fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: Formato invadido do corpo da mensagem do pedido\n" );
         return 1;
     }
@@ -187,6 +186,12 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
         if ( estado < PDD_POR_ATRIBUIR ) {
             //atribui a dados partilhados
             pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+            if ( pdados->info_pedidos.por_atribuir >= MAX_PEDIDOS_POR_ATRIBUIR ) {
+                pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+                fprintf( stderr, "[ATENDIMENTO CENTRAL] PEDIDO RECUSADO: atingido limite de pedidos por atribuir\n" );
+                return 1;
+            }
 
             pdados->pedidos[i] = (Pedido){0};
 
