@@ -7,6 +7,6 @@
 
 #include "central.h"
 
-void* atendeEstafeta( void* param );
+void* atendeEstafeta( void* pvoid_dados );
 
 #endif //CENTRAL_PIPE_ESTAFETA_H

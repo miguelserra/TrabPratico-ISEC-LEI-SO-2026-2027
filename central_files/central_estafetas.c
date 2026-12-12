@@ -12,9 +12,9 @@
 #include <string.h>
 #include <unistd.h>
 
-void* atendeEstafeta( void* param ) {
+void* atendeEstafeta( void* pvoid_dados ) {
     //
-    DadosThreadEstafeta* pdados_thread = param;
+    DadosThreadEstafeta* pdados_thread = pvoid_dados;
     DadosCentral* pdados = pdados_thread->pdados;
     int nbytes;
 

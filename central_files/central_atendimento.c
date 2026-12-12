@@ -11,7 +11,6 @@
 #include <string.h>
 
 #include "central_atendimento.h"
-
 #include "central_estafetas.h"
 #include "../commonfuncs.h"
 #include "central_tarifador.h"

@@ -7,6 +7,6 @@
 
 #include "central.h"
 
-void *manutencaoCentral(void *param);
+void *manutencaoCentral(void *pvoid_dados);
 
 #endif //CENTRAL_HOUSEKEEPER_H

@@ -16,11 +16,18 @@
 volatile sig_atomic_t encerra = 0;
 
 void sair( int s, siginfo_t* i, void* v ) {
+    (void)s;
+    (void)i;
+    (void)v;
     encerra = 1;
     close( 0 );
 }
 
-void acorda( int s, siginfo_t* info, void* c ) {}
+void acorda( int s, siginfo_t* info, void* c ) {
+    (void)s;
+    (void)info;
+    (void)c;
+}
 
 int main( int argc, char** argv ) {
     // DADOS ################################
@@ -205,6 +212,13 @@ int main( int argc, char** argv ) {
 }
 
 
+//####################################################################################################################3
+//####################################################################################################################3
+//####################################################################################################################3
+//####################################################################################################################3
+//####################################################################################################################3
+
+
 void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv ) {
     //##################################################################################################################
     // LEITURA DE ARGUMENTOS / VARS AMBIENTE ###########################################################################
@@ -221,7 +235,7 @@ void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv ) {
                 flag_argv_prazoaceita = 1;
             }
             else {
-                fprintf( stderr, "[FALHA NO PROGRAMA] Erro na leitura do parametro '-p'. Valor invalido. A terminar...\n" );
+                fprintf( stderr, "[FALHA NO PROGRAMA] Erro na leitura do pvoid_dadosetro '-p'. Valor invalido. A terminar...\n" );
                 exit( 1 );
             }
         }
@@ -231,12 +245,12 @@ void configuracaoCentral( DadosCentral* dados_glob, int argc, char** argv ) {
                 flag_argv_maxestafetas = 1;
             }
             else {
-                fprintf( stderr, "[FALHA NO PROGRAMA] Erro na leitura do parametro '-m'. Valor invalido. A terminar...\n" );
+                fprintf( stderr, "[FALHA NO PROGRAMA] Erro na leitura do pvoid_dadosetro '-m'. Valor invalido. A terminar...\n" );
                 exit( 1 );
             }
         }
         else {
-            fprintf( stderr, "[FALHA NO PROGRAMA] Erro. Parametro desconhecido. A terminar...\n" );
+            fprintf( stderr, "[FALHA NO PROGRAMA] Erro. pvoid_dadosetro desconhecido. A terminar...\n" );
             exit( 1 );
         }
     }

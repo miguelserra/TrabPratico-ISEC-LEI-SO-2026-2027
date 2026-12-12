@@ -18,10 +18,10 @@ run_estafeta: estafeta
 
 
 
-central: central.o central_atendimento.o central_estafetas.o central_manutencao \
+central: central.o central_atendimento.o central_estafetas.o central_manutencao.o \
          central_estafetas.o central_tarifador.o commonfuncs.o
-	$(CC) $(CFLAGS) central.o central_atendimento.o central_rh.o \
-	central_pipe_estafeta.o central_pipe.o central_tarifador.o commonfuncs.o -o central
+	$(CC) $(CFLAGS) central.o central_atendimento.o central_manutencao.o \
+	central_estafetas.o central_tarifador.o commonfuncs.o -o central
 
 central.o: central_files/central.c central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central.c
@@ -37,8 +37,6 @@ central_estafetas.o: central_files/central_estafetas.c central_files/central_est
 
 central_tarifador.o: central_files/central_tarifador.c central_files/central_tarifador.h central_files/central.h estruturas.h
 	$(CC) $(CFLAGS) -c central_files/central_tarifador.c
-
-
 
 
 
