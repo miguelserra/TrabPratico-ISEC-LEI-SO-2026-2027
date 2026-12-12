@@ -272,9 +272,8 @@ int main( int argc, char** argv ) {
                 }
 
                 continue;
-            }
-
-            if ( res > 2 ) {
+            } else
+            {
                 fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando\n" );
                 continue;
             }
@@ -363,27 +362,27 @@ void printAnuncioPedido( MsgAnuncioPedido* pmsg ) {
     time_t t_expira = pmsg->pedido.t_expiracao;
     struct tm* t = localtime( &t_expira );
 
-    printf( "[CENTRAL] *** NOVO ANUNCIO ***\n" );
-    printf( "\t\tPedido ID: %d\n", pmsg->pedido.id );
-    printf( "\t\tOrigem: %s\n", pmsg->pedido.origem );
-    printf( "\t\tDestino: %s\n", pmsg->pedido.destino );
-    printf( "\t\tPeso: %.2f kg\n", pmsg->pedido.peso );
-    printf( "\t\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
-    printf( "\t\tEXPIRA AS %02d:%02d:%02d\n", t->tm_hour, t->tm_min, t->tm_sec );
+    printf( "\n[CENTRAL] *** NOVO ANUNCIO ***\n" );
+    printf( "\tPedido ID: %d\n", pmsg->pedido.id );
+    printf( "\tOrigem: %s\n", pmsg->pedido.origem );
+    printf( "\tDestino: %s\n", pmsg->pedido.destino );
+    printf( "\tPeso: %.2f kg\n", pmsg->pedido.peso );
+    printf( "\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
+    printf( "\tEXPIRA AS %02d:%02d:%02d\n", t->tm_hour, t->tm_min, t->tm_sec );
 };
 
 void printEntregaEmCurso( MsgInfoEstado* pmsg ) {
-    printf( "\t\tPedido ID: %d\n", pmsg->pedido.id );
-    printf( "\t\tOrigem: %s\n", pmsg->pedido.origem );
-    printf( "\t\tDestino: %s\n", pmsg->pedido.destino );
-    printf( "\t\tPeso: %.2f kg\n", pmsg->pedido.peso );
-    printf( "\t\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
+    printf( "\tPedido ID: %d\n", pmsg->pedido.id );
+    printf( "\tOrigem: %s\n", pmsg->pedido.origem );
+    printf( "\tDestino: %s\n", pmsg->pedido.destino );
+    printf( "\tPeso: %.2f kg\n", pmsg->pedido.peso );
+    printf( "\tVALOR: %.2f euros\n", pmsg->pedido.tarifa );
 }
 
 void printGanhosEstafeta( MsgInfoGanhos* pmsg ) {
-    printf( "[CENTRAL] $ STATS DO ESTAFETA $\n" );
-    printf( "\t\tTotal de entregas concluidas:\t%d\n", pmsg->entregas_concluidas );
-    printf( "\t\tSaldo acumulado de ganhos:\t%.2f\n", pmsg->ganhos_acumulados );
+    printf( "\n[CENTRAL] $ STATS DO ESTAFETA $\n" );
+    printf( "\tTotal de entregas concluidas:\t%d\n", pmsg->entregas_concluidas );
+    printf( "\tSaldo acumulado de ganhos:\t%.2f\n", pmsg->ganhos_acumulados );
 }
 
 void avisaFalhaCentralPipe( int res ) {

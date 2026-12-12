@@ -10,7 +10,7 @@
 #define TAM_TIPO 12
 #define TAM_CORPO 50
 #define TAM_CMD 10
-#define TAM_NOME_FIFO 24
+#define TAM_NOME_FIFO 100
 
 #define INTMIN 2
 #define INTMAX 10

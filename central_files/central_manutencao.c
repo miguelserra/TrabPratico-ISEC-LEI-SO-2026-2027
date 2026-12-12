@@ -43,9 +43,11 @@ void* manutencaoCentral( void* pvoid_dados ) {
                 pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
                 if ( pthread_join( pdados->th_estafetas[i], NULL ) == 0 ) {
-                    pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$
+                    pthread_mutex_lock( pdados->mutex );//$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+                    unlink( pdados->estafetas[i].pipe_le );
+                    unlink( pdados->estafetas[i].pipe_escreve );
                     pdados->estafetas[i].estado = EST_LUGAR_VAGO;
-                    pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$
+                    pthread_mutex_unlock( pdados->mutex );//$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                 }
             }
             else {
