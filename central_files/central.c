@@ -16,10 +16,11 @@
 volatile sig_atomic_t encerra = 0;
 
 void sair( int s, siginfo_t* i, void* v ) {
-    fprintf( stderr, "\n[ENCERRAR] Sinal %d recebido. A terminar...\n", s );
     encerra = 1;
+    close( 0 );
 }
 
+void acorda( int s, siginfo_t* info, void* c ) {}
 
 int main( int argc, char** argv ) {
     // DADOS ################################
@@ -32,12 +33,25 @@ int main( int argc, char** argv ) {
 
     //##################################################################################################################
     // GESTAO DE SINAIS
-    struct sigaction sa;
+
+    struct sigaction sa = {0};
     sa.sa_sigaction = sair; //chama sair()
     sa.sa_flags = SA_SIGINFO;
     sigemptyset( &sa.sa_mask );
     sigaction( SIGINT, &sa, NULL );
-    sigaction( SIGPIPE, &sa, NULL );
+
+    // acordar threeads
+    struct sigaction act = {0};
+    act.sa_sigaction = acorda;
+    sigemptyset( &act.sa_mask );
+    act.sa_flags = SA_SIGINFO;
+    sigaction( SIGUSR1, &act, NULL );
+
+    // ignorar SIGPIPE
+    struct sigaction sa_pipe = {0};
+    sa_pipe.sa_handler = SIG_IGN;
+    sigemptyset( &sa_pipe.sa_mask );
+    sigaction( SIGPIPE, &sa_pipe, NULL );
 
 
     //##################################################################################################################
@@ -115,7 +129,6 @@ int main( int argc, char** argv ) {
         }
         //#####################################################################
         else if ( strcmp( comando, "pedido" ) == 0 ) {
-
             int id_pedido;
             char origem[TAM_NOME_LUGAR];
             char destino[TAM_NOME_LUGAR];
@@ -125,10 +138,10 @@ int main( int argc, char** argv ) {
 
             //APENAS DEBUG
             int total_pedidos_abertos;
-            pthread_mutex_lock( dados.mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            pthread_mutex_lock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
             dados.info_pedidos.recebidos++;
             total_pedidos_abertos = dados.info_pedidos.por_atribuir + dados.info_pedidos.atribuidos;
-            pthread_mutex_unlock( dados.mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            pthread_mutex_unlock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
             // VERIFICA SE PODE ACEITAR PEDIDOS
             if ( total_pedidos_abertos == TAM_ARRAY_PEDIDOS ) {
@@ -143,7 +156,7 @@ int main( int argc, char** argv ) {
             }
 
             // PEDE AO TARIFADOR A DISTANCIA E A TARIFA
-            if ( calculaTarifa( &dados, args, &distancia, &tarifa, 1 ) == EXIT_FAILURE) {
+            if ( calculaTarifa( &dados, args, &distancia, &tarifa, 1 ) == EXIT_FAILURE ) {
                 continue;
             }
         }
@@ -154,10 +167,39 @@ int main( int argc, char** argv ) {
         // FIM DE LOOP DE OPERACAO DA CENTRAL --------------------------------------------------------------------------
     }
 
-    // FUTURO ENCERRAMENTO DAS THREADS
+    // ESPERAR PELAS THREADS
+    pthread_join( th_atendimento_central, NULL );
+    pthread_join( th_manutencao, NULL );
+
+
+    // ENCERRAR ATENDIMENTO ESTAFETAS
+    for ( int i = 0; i < dados.max_estafetas; ++i ) {
+        pthread_mutex_lock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        Estafeta estafeta = dados.estafetas[i];
+        pthread_mutex_unlock( dados.mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+        if ( estafeta.estado == EST_LUGAR_VAGO ) { continue; }
+
+        if ( estafeta.estado != EST_SAIU ) {
+            // NOTIFICA PROCESSO ESTAFETA
+            if ( estafeta.fd_estafeta_le != -1 ) {
+                MsgTerminaEst msg_termino = {0};
+                strcpy( msg_termino.tipo, TMSG_CEN_TERM );
+                strcpy( msg_termino.username, estafeta.username );
+                if ( write( estafeta.fd_estafeta_le, &msg_termino, sizeof(msg_termino) ) != sizeof(msg_termino) ) {
+                    fprintf( stderr, "[FALHA NO PROGRAMA] Falha ao notificar ESTAFETA %d do encerramento\n", estafeta.id_estafeta );
+                }
+            }
+
+            pthread_kill( dados.th_estafetas[i], SIGUSR1 );
+        }
+        pthread_join( dados.th_estafetas[i], NULL );
+    }
 
     encerraCentralPipe( &dados );
     encerraTarifador( &dados );
+
+    pthread_mutex_destroy( dados.mutex );
 
     return 0;
 }

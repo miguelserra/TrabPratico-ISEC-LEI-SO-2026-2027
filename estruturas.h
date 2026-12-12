@@ -32,6 +32,7 @@
 #define TMSG_CEN_ESTADO "EstadoEst"
 #define TMSG_CEN_GANHOS "GanhosEst"
 #define TMSG_CEN_TERM "TerminaEst"
+#define TMSG_CEN_ACORDA "AcordaCen"
 
 #define TMSG_EST_REG "EstafReg"
 #define TMSG_EST_UNREG "EstafDesreg"
@@ -74,6 +75,7 @@ typedef struct{
     char username[TAM_USERNAME];
     int id_estafeta;
     int estado; // ver codificacao estados estafeta
+    int fd_estafeta_le;
     char pipe_le[TAM_NOME_FIFO];
     char pipe_escreve[TAM_NOME_FIFO];
     int entregas_concluidas;

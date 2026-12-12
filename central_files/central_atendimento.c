@@ -64,17 +64,16 @@ void* atendimentoCentral( void* pvoid_dados ) {
     int fd_central_pipe;
 
     while ( 1 ) {
-
-        pthread_mutex_lock( pdados->mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
         if ( pdados->encerra ) {
-            pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$
+            pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$
             break;
         }
 
         fd_central_pipe = pdados->fd_central_pipe;
 
-        pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
         // leitura do tipo de mensagem que esta no pipe
         char tipo_msg[TAM_TIPO];
@@ -83,6 +82,12 @@ void* atendimentoCentral( void* pvoid_dados ) {
             fprintf( stderr, "[FALHA LEITURA DE MSG] Problema a receber mensagem proveniente de GERADOR" );
             continue;
         }
+
+        // PARA ENCERRAR
+        if ( strncmp( tipo_msg, TMSG_CEN_ACORDA, TAM_TIPO ) == 0 ) {
+            break;
+        }
+
 
         // --------------------------------------------------------------------------------------------------------
         // RECEBE MSG PEDIDO
@@ -106,13 +111,13 @@ void* atendimentoCentral( void* pvoid_dados ) {
             res = recebeCorpoMsg( fd_central_pipe, tipo_msg, &msg, sizeof(msg) );
             if ( res ) {
                 fprintf( stderr, "[FALHA LEITURA DE MSG] Falha na leitura do corpo da mensagem de REGISTO por ESTAFETA" );
-            }else {
+            }
+            else {
                 res = registaEstafeta( pdados, &msg );
             }
 
             //%%%%%  É NECESSARIO O PIPE DO ESTAFETA RECEBER LOGO TODOS OS PEDIDOS POR ATRIBUIR  %%%%%%%%%%%%%
         }
-
     }
 
     pthread_exit( NULL );
@@ -133,10 +138,10 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     int total_pedidos_abertos;
 
     //lê dados partilhados
-    pthread_mutex_lock( pdados->mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+    pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
     pdados->info_pedidos.recebidos++;
     total_pedidos_abertos = pdados->info_pedidos.por_atribuir + pdados->info_pedidos.atribuidos;
-    pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+    pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
     // VERIFICA SE PODE ACEITAR PEDIDOS
 
@@ -152,16 +157,16 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
     }
 
     // PEDE AO TARIFADOR A DISTANCIA E A TARIFA
-    if ( calculaTarifa( pdados, pmsg->corpo, &distancia, &tarifa , 0) == EXIT_FAILURE ) {
+    if ( calculaTarifa( pdados, pmsg->corpo, &distancia, &tarifa, 0 ) == EXIT_FAILURE ) {
         return 1;
     }
 
     //coloca pedido numa posicao livre
     for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {
         //lê dados partilhados
-        pthread_mutex_lock( pdados->mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
         estado = pdados->pedidos[i].estado;
-        pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
         /*CODIFICACAO ESTADOS DOS PEDIDOS */
         //   #define PDD_CONCLUIDO 0        <  PDD_POR_ATRIBUIR -> slot livre
         //   #define PDD_EXPIRADO 1         <  PDD_POR_ATRIBUIR -> slot livre
@@ -170,9 +175,8 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
         //   #define PDD_EM_CURSO 4         >  PDD_POR_ATRIBUIR-> slot ocupada
 
         if ( estado < PDD_POR_ATRIBUIR ) {
-
             //atribui a dados partilhados
-            pthread_mutex_lock( pdados->mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
             pdados->pedidos[i] = (Pedido){0};
 
@@ -188,7 +192,11 @@ int registaPedido( DadosCentral* pdados, MsgPedido* pmsg ) {
 
             pdados->info_pedidos.por_atribuir++;
 
-            pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            Pedido pedido = pdados->pedidos[i];
+
+            pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+            anunciaPedido( pdados, &pedido );
 
             return 0;
         }
@@ -204,14 +212,14 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
     int idx_estafeta_vago = -1;
     int res;
 
-    pthread_mutex_lock( pdados->mutex );    //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+    pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
     for ( int i = 0; i < pdados->max_estafetas; ++i ) {
         if ( pdados->estafetas[i].estado == EST_LUGAR_VAGO ) {
             idx_estafeta_vago = i;
         }
         else if ( strcmp( pdados->estafetas[i].username, pmsg->username ) == 0 ) {
-            pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
             fprintf( stderr, "[ATENDIMENTO CENTRAL] REGISTO RECUSADO: USERNAME escolhido ja existe\n" );
             recusaRegistoEstafeta( pmsg, REG_USERNAME_DUP );
             return REG_USERNAME_DUP;
@@ -232,6 +240,8 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
 
     pdados->estafetas[idx_estafeta_vago] = (Estafeta){0};
 
+    pdados->estafetas[idx].fd_estafeta_le = -1; //inicia "invalido"
+
     strcpy( pdados->estafetas[idx_estafeta_vago].username, pmsg->username );
     pdados->estafetas[idx_estafeta_vago].id_estafeta = pmsg->id_estafeta;
     pdados->estafetas[idx_estafeta_vago].estado = EST_LIVRE;
@@ -249,19 +259,18 @@ int registaEstafeta( DadosCentral* pdados, MsgEstafRegisto* pmsg ) {
 
     if ( res != 0 ) {
         pdados->estafetas[idx] = (Estafeta){0};
-        pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+        pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
         fprintf( stderr, "[ATENDIMENTO CENTRAL] Erro na criacao da thread do ESTAFETA\n" );
         return -1;
     }
 
-    pthread_mutex_unlock( pdados->mutex );  //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+    pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
     return REG_ACEITE;
 }
 
 
 void recusaRegistoEstafeta( MsgEstafRegisto* pmsg, int motivo_recusa ) {
-
     char nome_pipe[TAM_MAX_STR];
 
     sprintf( nome_pipe, ESTAF_PIPE_INP_TEMPL, pmsg->id_estafeta );
@@ -282,4 +291,33 @@ void recusaRegistoEstafeta( MsgEstafRegisto* pmsg, int motivo_recusa ) {
     }
 
     close( fd );
+}
+
+void anunciaPedido( DadosCentral* pdados, Pedido* pedido ) {
+    for ( int i = 0; i < TAM_ARRAY_ESTAFETAS; ++i ) {
+
+        int fd = -1;
+        MsgAnuncioPedido msg_anuncio = {0};
+
+        pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+        if ( pdados->estafetas[i].estado == EST_LIVRE  && pdados->estafetas[i].fd_estafeta_le != -1 ) {
+            fd =  pdados->estafetas[i].fd_estafeta_le ;
+            strcpy( msg_anuncio.tipo, TMSG_ANUNCIO );
+            strcpy( msg_anuncio.username, pdados->estafetas[i].username );
+            msg_anuncio.pedido = *pedido;
+        }
+
+        pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+        if ( fd != -1 ) {
+            int tam_msg = sizeof(msg_anuncio);
+
+            if ( write( fd, &msg_anuncio, tam_msg ) != tam_msg ) {
+                fprintf( stderr, "[FALHA COMUNICACAO COM ESTAFETA] Falha no anuncio do pedido ID: %d\n", msg_anuncio.pedido.id );
+            }
+
+            close( fd );
+        }
+    }
 }

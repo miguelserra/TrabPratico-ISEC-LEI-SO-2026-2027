@@ -3,18 +3,20 @@
 //
 
 #include "central_manutencao.h"
+#include <unistd.h>
 
-void *manutencaoCentral(void *param) {
+void* manutencaoCentral( void* param ) {
+    DadosCentral* pdados = param;
 
-    DadosCentral *dados_glob = param;
+    while ( 1 ) {
+        // VERIFICA SE CENTRAL VAI ENCERRAR
 
-    // Implementacao
+        // VERIFICA EXPIRACAO DOS PEDIDOS
 
-    ///AQUI VE SE ESTAFETAS FUGIRAM
-    ///E SE OS PEDIDOS EXPIRARAM
-    ///LIBERTA VAGA DE ESTAFETAS QUE DEIXARAM O SISTEMA (EST-SAIU->EST_LUGAR_VAGO)
-    ///RECEBE O FECHO DAS THREADS COM PTHREAD_JOIN
-    ///
+        // RECOLHE THREADS DE ESTAFETAS QUE SAIRAM
 
-    return NULL;
+        sleep( 1 );
+    }
+
+    pthread_exit( NULL );
 }

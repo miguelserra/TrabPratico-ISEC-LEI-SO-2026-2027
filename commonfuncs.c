@@ -34,7 +34,7 @@ int recebeBytes( int fd, char* msg_recebida, int TAM_ESPERADO ) {
 
         if ( nbytes < 0 ) {
             if ( errno == EINTR ) {
-                continue; //se interrompeu por receber sinal
+                return 3; //se interrompeu por receber sinal
             }
             return 2;
         }
