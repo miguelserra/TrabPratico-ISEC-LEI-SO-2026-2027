@@ -152,7 +152,7 @@ typedef struct{
     char tipo[TAM_TIPO];
     char username[TAM_USERNAME];
     int ocupado;
-    Pedido* ppedido;
+    Pedido pedido;
 } MsgInfoEstado;
 
 

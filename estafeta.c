@@ -381,7 +381,7 @@ void printEntregaEmCurso( MsgInfoEstado* pmsg ) {
 
 void printGanhosEstafeta( MsgInfoGanhos* pmsg ) {
     printf( "[CENTRAL] $ STATS DO ESTAFETA $\n" );
-    printf( "\t\tTotal de entregas concluidas:\t%d\n", pmsg->tot_entregas_conc );
+    printf( "\t\tTotal de entregas concluidas:\t%d\n", pmsg->entregas_concluidas );
     printf( "\t\tSaldo acumulado de ganhos:\t%.2f\n", pmsg->ganhos_acumulados );
 }
 
