@@ -35,16 +35,19 @@ int main( int argc, char** argv ) {
     int fd_central2estafeta;
 
 
+    // LE VARIAVEL DE AMBIENTE CENTRAL_PIPE
+    char* nome_pipe_central = getenv( "CENTRAL_PIPE" );
+
+    if ( nome_pipe_central == NULL || strlen( nome_pipe_central ) == 0 ) {
+        fprintf( stderr, "[FALHA NO PROGRAMA] Variavel CENTRAL_PIPE nao definida\n" );
+        return EXIT_FAILURE;
+    }
+
     // VERIFICA SE CENTRAL ESTA ONLINE (SE CENTRAL_PIPE EXISTE -> CENTRAL A CORRER)
-    if ( access( CENTRAL_PIPE, F_OK ) != 0 ) {
+    if ( access( nome_pipe_central, F_OK ) != 0 ) {
         perror( "[FALHA COMUNICACAO COM CENTRAL] A CENTRAL nao esta' em execucao. Inicie o processo da CENTRAL e tente de novo\n" );
         exit( 0 );
     }
-
-    /*
-     * O ESTAFETA TAMBEM VAI LER VARS DE AMBIENTE!!!!!!! CENTRAL_PIPE, etc... ver central.c!!!
-    */
-
 
     // LE ARGUMENTOS ###################################################################################################
     if ( argc != 2 ) {
@@ -72,7 +75,7 @@ int main( int argc, char** argv ) {
     }
 
     // ABRE O NAMED PIPE CENTRAL_PIPE PARA FAZER REGISTO DO ESTAFETA NA CENTRAL ########################################
-    fd_reg_central_envio = open( CENTRAL_PIPE, O_WRONLY | O_NONBLOCK );
+    fd_reg_central_envio = open( nome_pipe_central, O_WRONLY | O_NONBLOCK );
     if ( fd_reg_central_envio == -1 ) {
         perror( "[FALHA NO PROGRAMA] Erro na abertura do Named Pipe CENTRAL_PIPE para escrita\n" );
         unlink( nome_pipe_rececao );

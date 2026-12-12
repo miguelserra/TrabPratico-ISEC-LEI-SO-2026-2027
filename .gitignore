@@ -3,7 +3,7 @@
 *.old
 central
 estafeta
-gerador
+gerador.old
 tarifador
 
 # CLion / CMake

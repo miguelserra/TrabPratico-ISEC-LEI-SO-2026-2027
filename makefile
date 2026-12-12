@@ -3,7 +3,7 @@ CFLAGS = -Wall -Wextra -g -pthread
 
 
 
-all: central estafeta
+all: central estafeta gerador
 
 
 
@@ -14,6 +14,8 @@ run_central: central
 run_estafeta: estafeta
 	source ./config_env_vars.sh && ./estafeta $(USERNAME)
 
+run_gerador: gerador
+	source ./config_env_vars.sh && ./gerador $(USERNAME)
 
 
 
@@ -47,6 +49,11 @@ estafeta.o: estafeta.c estruturas.h commonfuncs.h
 	$(CC) $(CFLAGS) -c estafeta.c
 
 
+gerador: gerador.o
+	$(CC) $(CFLAGS) estafeta.o commonfuncs.o -o estafeta
+
+gerador.o: gerador.c estruturas.h
+	$(CC) $(CFLAGS) -c estafeta.c
 
 
 
@@ -57,6 +64,6 @@ commonfuncs.o: commonfuncs.c commonfuncs.h estruturas.h
 
 
 clean:
-	rm -f *.o central estafeta
+	rm -f *.o central estafeta gerador
 
 .PHONY: all run_central run_estafeta clean
