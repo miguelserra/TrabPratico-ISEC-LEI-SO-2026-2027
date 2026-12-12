@@ -52,7 +52,12 @@ int main( int argc, char** argv ) {
         perror( "[FALHA NO PROGRAMA] Numero de argumentos passados e' invalido. Uso: './estafeta <nome_do_estafeta>'\n" );
         exit( EXIT_FAILURE );
     }
+    if ( strlen( argv[1] ) > TAM_USERNAME ) {
+        fprintf( stderr, "[FALHA NO PROGRAMA] Username introduzido é muito longo (max %d char)\n", TAM_USERNAME );
+        exit( EXIT_FAILURE );
+    }
     strcpy( nome, argv[1] );
+
 
     // CRIA NAMED PIPE EXCLUSIVO SEND:CENTRAL-->RCV:ESTAFETA ####################################################
     char nome_pipe_rececao[TAM_MAX_STR];
@@ -182,7 +187,8 @@ int main( int argc, char** argv ) {
             char buffer[TAM_MAX_STR];
             buffer[0] = '\0';
             nbytes = read( STDIN_FILENO, buffer, TAM_MAX_STR - 1 );
-            if ( nbytes <= 0 ) {
+            if ( nbytes == 0 ) { break; }
+            if ( nbytes < 0 ) {
                 fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando\n" );
                 continue;
             }
@@ -272,8 +278,8 @@ int main( int argc, char** argv ) {
                 }
 
                 continue;
-            } else
-            {
+            }
+            else {
                 fprintf( stderr, "[FALHA NO INPUT] Erro na leitura de comando\n" );
                 continue;
             }

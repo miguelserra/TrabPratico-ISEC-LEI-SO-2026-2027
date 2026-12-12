@@ -29,7 +29,7 @@ int iniciaCentralPipe( DadosCentral* pdados ) {
     //VERIFICA EXISTENCIA DE NAMED PIPE CENTRAL_PIPE -> INDICIA UMA CENTRAL EM FUNCIONAMENTO
     if ( access( nome_pipe_central, F_OK ) == 0 ) {
         fprintf( stderr, "[FALHA NO PROGRAMA] Uma CENTRAL ja se encontra em execucao. A terminar...\n" );
-        exit( EXIT_FAILURE );
+        return EXIT_FAILURE;
     }
 
     if ( mkfifo( nome_pipe_central, 0666 ) == -1 ) {
@@ -39,14 +39,14 @@ int iniciaCentralPipe( DadosCentral* pdados ) {
         else {
             perror( "[FALHA NO PROGRAMA] Erro na criacao do Named Pipe CENTRAL_PIPE. A terminar...\n" );
         }
-        exit( EXIT_FAILURE );
+        return EXIT_FAILURE;
     }
 
     int fd = open( nome_pipe_central, O_RDWR );
     if ( fd == -1 ) {
         perror( "[FALHA NO PROGRAMA] Erro na abertura para leitura do Named Pipe CENTRAL_PIPE\n" );
         unlink( nome_pipe_central );
-        exit( EXIT_FAILURE );
+        return EXIT_FAILURE;
     }
 
     pdados->fd_central_pipe = fd;
