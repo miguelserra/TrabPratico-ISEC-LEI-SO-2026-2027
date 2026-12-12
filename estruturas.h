@@ -76,6 +76,8 @@ typedef struct{
     int estado; // ver codificacao estados estafeta
     char pipe_le[TAM_NOME_FIFO];
     char pipe_escreve[TAM_NOME_FIFO];
+    int entregas_concluidas;
+    float ganhos_acumulados;
     Pedido* ppedido_atribuido;
 } Estafeta;
 
@@ -136,7 +138,7 @@ typedef struct{
 typedef struct{
     char tipo[TAM_TIPO];
     char username[TAM_USERNAME];
-    int tot_entregas_conc;
+    int entregas_concluidas;
     float ganhos_acumulados;
 } MsgInfoGanhos;
 
@@ -150,7 +152,7 @@ typedef struct{
     char tipo[TAM_TIPO];
     char username[TAM_USERNAME];
     int ocupado;
-    Pedido pedido;
+    Pedido* ppedido;
 } MsgInfoEstado;
 
 

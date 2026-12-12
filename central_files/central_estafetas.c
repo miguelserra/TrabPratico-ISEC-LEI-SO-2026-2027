@@ -24,7 +24,8 @@ void* atendeEstafeta( void* param ) {
     char pipe_estafeta_le[TAM_NOME_FIFO];
     char username[TAM_USERNAME];
     int id_estafeta;
-    int estado_pedido = -1;
+    int estado_pedido;
+    int estaf_sai_ordeiramente = 0;
     int res;
 
 
@@ -80,7 +81,7 @@ void* atendeEstafeta( void* param ) {
         if ( estado_pedido == PDD_POR_ATRIBUIR ) {
             MsgAnuncioPedido msg_anuncio;
             strcpy( msg_anuncio.tipo, TMSG_ANUNCIO );
-            strcpy( msg_anuncio.username, estafeta->username );
+            strcpy( msg_anuncio.username, username );
             msg_anuncio.pedido = pedido;
 
             nbytes = write( fd_central2estafeta, &msg_anuncio, sizeof( MsgAnuncioPedido ) );
@@ -107,7 +108,7 @@ void* atendeEstafeta( void* param ) {
         res = recebeBytes( fd_estafeta2central, tipo_msg, TAM_TIPO );
         if ( res ) {
             fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Problema a receber mensagem", id_estafeta );
-            continue;
+            break;
         }
 
         // --------------------------------------------------------------------------------------------------------
@@ -117,49 +118,65 @@ void* atendeEstafeta( void* param ) {
             res = recebeCorpoMsg( fd_estafeta2central, tipo_msg, &msg, sizeof(msg) );
             if ( res ) {
                 fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Falha na leitura do corpo da mensagem de DESREGISTO", id_estafeta );
+                break;
             }
-            else {
-                pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                if ( estafeta->ppedido_atribuido != NULL ) {
-                    estafeta->ppedido_atribuido->estado = PDD_POR_ATRIBUIR;
-                }
-                estafeta->estado = EST_SAIU;
-                pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                pthread_exit( NULL );
+
+            pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            estafeta->ppedido_atribuido != NULL )
+            {
+                estafeta->ppedido_atribuido->estado = PDD_POR_ATRIBUIR;
             }
+            estafeta->estado = EST_SAIU;
+            pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+            estaf_sai_ordeiramente = 1;
+            break;
         }
         // --------------------------------------------------------------------------------------------------------
         // RECEBE MSG ACEITACAO DE PEDIDO
         else if ( strncmp( tipo_msg, TMSG_EST_ACEITA, TAM_TIPO ) == 0 ) {
             //
             int pedido_foi_atribuido = 0;
+            estado_pedido = -1;
+
             MsgEstafAceitaPedido msg_estaf_aceita;
             res = recebeCorpoMsg( fd_estafeta2central, tipo_msg, &msg_estaf_aceita, sizeof(msg_estaf_aceita) );
             if ( res ) {
                 fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Falha na leitura do corpo da mensagem de ACEITACAO", id_estafeta );
+                break;
             }
-            else {
-                pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {
-                    if ( pdados->pedidos[i].id == msg_estaf_aceita.id_pedido ) {
-                        estado_pedido = pdados->pedidos[i].estado;
-                        if ( estado_pedido == PDD_POR_ATRIBUIR
-                            && estafeta->estado == EST_LIVRE
-                            && pdados->pedidos[i].t_expiracao > time( NULL ) )
-                        {
-                            pedido_foi_atribuido = 1;
-                            estafeta->ppedido_atribuido = &pdados->pedidos[i];
-                            estafeta->estado = EST_OCUPADO;
-                            pdados->pedidos[i].estado = PDD_EM_CURSO;
-                            estado_pedido = PDD_EM_CURSO;
-                            pdados->info_pedidos.por_atribuir--;
-                            pdados->info_pedidos.atribuidos++;
-                        }
-                        break;
+
+            pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+            for ( int i = 0; i < TAM_ARRAY_PEDIDOS; ++i ) {
+                if ( pdados->pedidos[i].id == msg_estaf_aceita.id_pedido ) {
+
+                    estado_pedido = pdados->pedidos[i].estado;
+
+                    if ( estado_pedido == PDD_POR_ATRIBUIR && pdados->pedidos[i].t_expiracao < time( NULL ) ) {
+                        //
+                        pdados->pedidos[i].estado = PDD_EXPIRADO;
+                        estado_pedido = PDD_EXPIRADO;
+
+                        pdados->info_pedidos.expirados++;
+                        pdados->info_pedidos.por_atribuir--;
                     }
+                    else if ( estado_pedido == PDD_POR_ATRIBUIR && estafeta->estado == EST_LIVRE ) {
+                        pedido_foi_atribuido = 1;
+
+                        estafeta->ppedido_atribuido = &pdados->pedidos[i];
+                        estafeta->estado = EST_OCUPADO;
+
+                        pdados->pedidos[i].estado = PDD_EM_CURSO;
+                        estado_pedido = PDD_EM_CURSO;
+
+                        pdados->info_pedidos.por_atribuir--;
+                        pdados->info_pedidos.atribuidos++;
+                    }
+                    break;
                 }
-                pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
             }
+            pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
 
             MsgAtribuiPedido msg_atribuicao_pedido;
             strcpy( msg_atribuicao_pedido.tipo, TMSG_CEN_ATRIBUI );
@@ -167,8 +184,10 @@ void* atendeEstafeta( void* param ) {
             msg_atribuicao_pedido.id_pedido = msg_estaf_aceita.id_pedido;
             msg_atribuicao_pedido.atribuido = pedido_foi_atribuido;
             msg_atribuicao_pedido.estado_pedido = estado_pedido;
-            if ( write( fd_estafeta2central, &msg_atribuicao_pedido, sizeof(msg_atribuicao_pedido) ) == -1 ) {
+            int tam_msg = sizeof(msg_atribuicao_pedido) ;
+            if ( write( fd_central2estafeta, &msg_atribuicao_pedido, tam_msg ) != tam_msg ) {
                 fprintf( stderr, "[FALHA ENVIO MSG ESTAFETA %d] ESTAFETA nao recebeu a notificacao de ATRIBUICAO do PEDIDO\n", id_estafeta );
+                break;
             }
         }
         // --------------------------------------------------------------------------------------------------------
@@ -179,16 +198,25 @@ void* atendeEstafeta( void* param ) {
             res = recebeCorpoMsg( fd_estafeta2central, tipo_msg, &msg_entrega_concluida, sizeof(msg_entrega_concluida) );
             if ( res ) {
                 fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Falha na leitura do corpo da mensagem de CONCLUSAO DE ENTREGA", id_estafeta );
+                break;
             }
             else {
                 pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                estafeta->ppedido_atribuido->estado = PDD_CONCLUIDO;
-                estafeta->estado = EST_LIVRE;
+                if ( estafeta->ppedido_atribuido != NULL ) {
+                    float ganhou = estafeta->ppedido_atribuido->tarifa;
+                    estafeta->ganhos_acumulados += ganhou;
+                    pdados->info_pedidos.valor_total_entregas += ganhou;
+                    pdados->info_pedidos.concluidos++;
+
+                    estafeta->ppedido_atribuido->estado = PDD_CONCLUIDO;
+                    estafeta->ppedido_atribuido = NULL;
+                    estafeta->estado = EST_LIVRE;
+                }
                 pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
             }
         }
         // --------------------------------------------------------------------------------------------------------
-        // RECEBE PEDIDO DE ESTADO DO ESTAFETA
+        // PEDIDO DE ESTADO DO ESTAFETA
         else if ( strncmp( tipo_msg, TMSG_EST_ESTADO, TAM_TIPO ) == 0 ) {
             //
             MsgEstafPedeEstado msg_pede_estado;
@@ -197,18 +225,68 @@ void* atendeEstafeta( void* param ) {
                 fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Falha na leitura do corpo da mensagem de PEDIDO DE ESTADO", id_estafeta );
             }
             else {
+                MsgInfoEstado msg_info_estado;
+
+                strcpy( msg_info_estado.tipo, TMSG_CEN_ESTADO );
+                strcpy( msg_info_estado.username, username );
                 pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-                estafeta->ppedido_atribuido->estado = PDD_CONCLUIDO;
-                estafeta->estado = EST_LIVRE;
+                msg_info_estado.ocupado = estafeta->estado;
+                msg_info_estado.ppedido = estafeta->ppedido_atribuido;
                 pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+
+                int tam_msg = sizeof(msg_info_estado) ;
+                if ( write( fd_central2estafeta, &msg_info_estado, tam_msg ) != tam_msg ) {
+                    fprintf( stderr, "[FALHA ENVIO MSG ESTAFETA %d] ESTAFETA nao recebeu a INFO DE ESTADO\n", id_estafeta );
+                    break;
+                }
+            }
+        }
+        // --------------------------------------------------------------------------------------------------------
+        // PEDIDO DE GANHOS DO ESTAFETA
+        else if ( strncmp( tipo_msg, TMSG_EST_GANHOS, TAM_TIPO ) == 0 ) {
+            //
+            MsgEstafInfoGanhos msg_pede_ganhos;
+            res = recebeCorpoMsg( fd_estafeta2central, tipo_msg, &msg_pede_ganhos, sizeof(msg_pede_ganhos) );
+            if ( res ) {
+                fprintf( stderr, "[FALHA LEITURA MSG ESTAFETA %d] Falha na leitura do corpo da mensagem de PEDIDO DE ESTADO", id_estafeta );
+            }
+            else {
+                MsgInfoGanhos msg_info_ganhos;
+
+                strcpy( msg_info_ganhos.tipo, TMSG_CEN_ESTADO );
+                strcpy( msg_info_ganhos.username, username );
+
+                pthread_mutex_lock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+                msg_info_ganhos.entregas_concluidas = estafeta->entregas_concluidas;
+                msg_info_ganhos.ganhos_acumulados = estafeta->ganhos_acumulados;
+                pthread_mutex_unlock( pdados->mutex ); //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+
+                int tam_msg = sizeof(msg_info_ganhos) ;
+                if ( write( fd_central2estafeta, &msg_info_ganhos, tam_msg ) != tam_msg ) {
+                    fprintf( stderr, "[FALHA ENVIO MSG ESTAFETA %d] ESTAFETA nao recebeu a INFO DE GANHOS\n", id_estafeta );
+                    break;
+                }
             }
         }
     }
 
 
     // ENCERRAMENTO DA COMUNICACAO
+    close( fd_estafeta2central );
+    close( fd_central2estafeta );
 
     // ASSINALA TERMINACAO DA THREAD
+    pthread_mutex_lock( pdados->mutex );
+    estafeta->estado = EST_SAIU;
+    if ( estaf_sai_ordeiramente ) {
+        estafeta->ppedido_atribuido->estado = PDD_POR_ATRIBUIR;
+    }
+    else {
+        estafeta->ppedido_atribuido->estado = PDD_PERDIDO;
+    }
+
+    pthread_mutex_unlock( pdados->mutex );
 
     pthread_exit( NULL );
 }
